@@ -441,10 +441,6 @@
 
       <!-- Standard form + autocomplete enables browser password saving -->
       <form id="loginForm" name="adminLoginForm" method="post" action="javascript:void(0)" autocomplete="on">
-        <div class="field" id="webappUrlField">
-          <label for="webappUrl">Google Apps Script Web App URL</label>
-          <input id="webappUrl" name="webapp_url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="url" required />
-        </div>
         <div class="field">
           <label for="loginUsername">Admin Username</label>
           <input id="loginUsername" name="username" type="text" placeholder="Enter admin username" autocomplete="username" required />
@@ -557,10 +553,8 @@
 
   <script>
     (() => {
-      // Optional: paste your deployed Apps Script Web App URL here to pre-fill for GitHub Pages.
-      // Leave empty to enter it on the login screen (remembered in this browser's localStorage).
-      const DEFAULT_WEBAPP_URL = "";
-      const URL_STORAGE_KEY = "wacs_admin_webapp_url";
+      // Deployed Google Apps Script Web App URL (hardcoded for GitHub Pages)
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyqt5FS5QI9z5oGy7S2wNhgduF2LjxBegp11S3-t0blEYxVoOpo8nG53Z0ZkuPasVFx/exec";
       const LAST_USER_KEY = "wacs_admin_last_user";
 
       const $ = (id) => document.getElementById(id);
@@ -902,7 +896,7 @@
 
         let url;
         try {
-          url = validateWebAppUrl($("webappUrl").value);
+          url = validateWebAppUrl(WEBAPP_URL);
         } catch (err) {
           errBox.textContent = err.message;
           errBox.classList.remove("hidden");
@@ -926,7 +920,13 @@
             username,
             password,
           });
-          localStorage.setItem(URL_STORAGE_KEY, url);
+          if (!res.data || !Array.isArray(res.data.users)) {
+            throw new Error(
+              "The deployed Google Apps Script Web App did not return a user list. " +
+              "Make sure you pasted the latest Code.gs and deployed a NEW VERSION " +
+              "(Deploy -> Manage deployments -> Edit -> Version: New version -> Deploy)."
+            );
+          }
           localStorage.setItem(LAST_USER_KEY, username);
           state.webappUrl = url;
           state.adminPassword = password;
@@ -941,7 +941,7 @@
             }
           }
 
-          showApp(res.data.admin_username || username, res.data.users || []);
+          showApp(res.data.admin_username || username, res.data.users);
           showToast(`Signed in as admin '${state.adminUsername}'.`, "ok");
         } catch (err) {
           errBox.textContent = err.message;
@@ -962,8 +962,13 @@
             username: state.adminUsername,
             password: state.adminPassword,
           });
-          state.originalUsers = cloneUsers(res.data.users || []);
-          state.users = cloneUsers(res.data.users || []);
+          if (!res.data || !Array.isArray(res.data.users)) {
+            throw new Error(
+              "Web App did not return a user list. Redeploy the latest Code.gs as a New version."
+            );
+          }
+          state.originalUsers = cloneUsers(res.data.users);
+          state.users = cloneUsers(res.data.users);
           state.revealedRows.clear();
           renderTable();
           showToast("Reloaded latest CSV records.", "ok");
@@ -1058,10 +1063,8 @@
         $(id).addEventListener("change", renderTable);
       });
 
-      // Init saved non-secret URL & last username
+      // Init last username (URL is hardcoded above)
       (function init() {
-        const savedUrl = DEFAULT_WEBAPP_URL || localStorage.getItem(URL_STORAGE_KEY) || "";
-        if (savedUrl) $("webappUrl").value = savedUrl;
         const lastUser = localStorage.getItem(LAST_USER_KEY) || "";
         if (lastUser) $("loginUsername").value = lastUser;
       })();
