@@ -301,6 +301,50 @@
       border-radius: var(--radius-sm);
     }
 
+    .billing-card {
+      margin-bottom: 16px;
+    }
+
+    .billing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .credit-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+      background: var(--surface-alt);
+    }
+
+    .credit-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .credit-entity {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .credit-kv {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      padding: 3px 0;
+    }
+
+    .credit-kv span { color: var(--muted); }
+    .credit-kv strong { font-variant-numeric: tabular-nums; }
+    .credit-balance-val { color: var(--primary-dark); font-size: 14px; }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -497,6 +541,20 @@
         <div class="metric"><span>Total Balance</span><strong id="mBalance">0</strong></div>
       </div>
 
+      <div class="card billing-card">
+        <div class="card-head">
+          <div>
+            <h2>Meta Credit Line &amp; Billing</h2>
+            <p id="billingMeta">Live fetch from Meta Graph API (<code>extendedcredits</code>). Requires <code>BUSINESS_ID</code> and <code>business_management</code> permission.</p>
+          </div>
+          <button type="button" id="fetchBillingBtn" class="btn btn-secondary btn-sm">Fetch Billing Info</button>
+        </div>
+
+        <div id="billingError" class="alert alert-error hidden"></div>
+        <div id="billingEmpty" class="alert alert-info hidden"></div>
+        <div id="billingGrid" class="billing-grid hidden"></div>
+      </div>
+
       <div class="card">
         <div class="card-head">
           <div>
@@ -554,7 +612,7 @@
   <script>
     (() => {
       // Deployed Google Apps Script Web App URL (hardcoded for GitHub Pages)
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyqt5FS5QI9z5oGy7S2wNhgduF2LjxBegp11S3-t0blEYxVoOpo8nG53Z0ZkuPasVFx/exec";
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbw5q8ka3gkkKtf8YGhpO504ea4NvMPpdwmy2cG4HHHB_T5yxGSQh7NN6G6gbuONZZow/exec";
       const LAST_USER_KEY = "wacs_admin_last_user";
 
       const $ = (id) => document.getElementById(id);
@@ -866,12 +924,101 @@
         renderTable();
       }
 
+      function formatMoneyObj(m) {
+        if (!m || m.amount === null || m.amount === undefined || m.amount === "") return "Not provided by Meta";
+        return `${m.currency ? m.currency + " " : ""}${m.amount}`;
+      }
+
+      function resetBillingUI() {
+        $("billingError").classList.add("hidden");
+        $("billingEmpty").classList.add("hidden");
+        $("billingGrid").classList.add("hidden");
+        $("billingGrid").textContent = "";
+      }
+
+      async function fetchBillingInfo() {
+        resetBillingUI();
+        const btn = $("fetchBillingBtn");
+        btn.disabled = true;
+        btn.textContent = "Fetching…";
+        try {
+          const res = await callAppsScript(state.webappUrl, {
+            action: "admin_get_billing",
+            admin_username: state.adminUsername,
+            admin_password: state.adminPassword,
+          });
+          const data = res.data || {};
+          const lines = Array.isArray(data.credit_lines) ? data.credit_lines : [];
+          if (data.checked_at) {
+            $("billingMeta").textContent = `Last checked: ${data.checked_at.replace("T", " ").replace(/\.\d+Z$/, " UTC")}` +
+              (data.business_id ? ` • Business ID: ${data.business_id}` : "");
+          }
+          if (!lines.length) {
+            $("billingEmpty").textContent = res.message ||
+              "No extended credit lines returned for this Business ID. Standard card/prepaid WhatsApp accounts do not expose a cash balance via Cloud API.";
+            $("billingEmpty").classList.remove("hidden");
+            return;
+          }
+          const grid = $("billingGrid");
+          grid.textContent = "";
+          lines.forEach((line) => {
+            const box = document.createElement("div");
+            box.className = "credit-box";
+
+            const head = document.createElement("div");
+            head.className = "credit-box-head";
+            const entity = document.createElement("div");
+            entity.className = "credit-entity";
+            entity.textContent = line.legal_entity_name || "Credit Line";
+            head.appendChild(entity);
+            if (line.status) {
+              const badge = document.createElement("span");
+              const up = line.status.toUpperCase();
+              badge.className = `badge ${up === "ACTIVE" ? "badge-green" : "badge-amber"}`;
+              badge.textContent = line.status;
+              head.appendChild(badge);
+            }
+            box.appendChild(head);
+
+            [
+              ["Available / Balance", formatMoneyObj(line.balance), true],
+              ["Max Credit Limit", formatMoneyObj(line.max_balance), false],
+              ["Credit Type", line.credit_type || "—", false],
+              ["Credit Line ID", line.id || "—", false],
+            ].forEach(([label, val, isHighlight]) => {
+              const row = document.createElement("div");
+              row.className = "credit-kv";
+              const k = document.createElement("span");
+              k.textContent = label;
+              const v = document.createElement("strong");
+              if (isHighlight) v.className = "credit-balance-val";
+              v.textContent = val;
+              row.appendChild(k);
+              row.appendChild(v);
+              box.appendChild(row);
+            });
+
+            grid.appendChild(box);
+          });
+          grid.classList.remove("hidden");
+          showToast(res.message || "Billing info loaded.", "ok");
+        } catch (err) {
+          $("billingError").textContent = err.message;
+          $("billingError").classList.remove("hidden");
+          showToast(err.message, "err");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Fetch Billing Info";
+        }
+      }
+
       function logout() {
         state.adminUsername = "";
         state.adminPassword = "";
         state.originalUsers = [];
         state.users = [];
         state.revealedRows.clear();
+        resetBillingUI();
         $("appView").classList.add("hidden");
         $("saveBar").classList.add("hidden");
         $("loginView").classList.remove("hidden");
@@ -1045,6 +1192,7 @@
         }
       }
 
+      $("fetchBillingBtn").addEventListener("click", fetchBillingInfo);
       $("reloadBtn").addEventListener("click", reloadUsers);
       $("topSaveBtn").addEventListener("click", saveChanges);
       $("saveBtn").addEventListener("click", saveChanges);
