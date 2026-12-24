@@ -459,9 +459,61 @@
     .toast.ok { background: #065f46; }
     .toast.err { background: #991b1b; }
 
+    /* Create User Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(3px);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 500px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .modal-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .modal-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .mirror-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      margin-bottom: 13px;
+      line-height: 1.45;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
     @media (max-width: 900px) {
       .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .filter-row { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -561,7 +613,10 @@
             <h2>User Accounts</h2>
             <p>Edit usernames, passwords, roles, status (enable/disable), and message balances. Meta API tokens and IDs stay protected and unchanged.</p>
           </div>
-          <span id="unsavedBadge" class="badge badge-amber hidden">0 unsaved</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="unsavedBadge" class="badge badge-amber hidden">0 unsaved</span>
+            <button type="button" id="openNewUserBtn" class="btn btn-primary btn-sm">+ New User</button>
+          </div>
         </div>
 
         <div class="filter-row">
@@ -607,6 +662,73 @@
     <button type="button" id="saveBtn" class="btn btn-primary btn-sm">Save to CSV</button>
   </div>
 
+  <!-- CREATE NEW USER MODAL -->
+  <div id="newUserModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="newUserTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="newUserTitle">Create New User</h2>
+          <p>Mirror Meta configuration, balance, and role from an existing user.</p>
+        </div>
+        <button type="button" id="closeNewUserBtn" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+
+      <div id="newUserError" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="newUserForm" autocomplete="off">
+        <div class="field">
+          <label for="newMirrorUser">Mirror User (Copy Configuration From)</label>
+          <select id="newMirrorUser" required></select>
+        </div>
+
+        <div class="mirror-note">
+          Copies <strong>Access Token</strong>, <strong>Graph API Version</strong>, <strong>Default Language</strong>, <strong>Phone Number ID</strong>, <strong>WABA ID</strong>, <strong>Meta App ID</strong>, <strong>Message Balance</strong>, and <strong>Account Type</strong> securely on the server without exposing tokens.
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="newUsername">New Username</label>
+            <input id="newUsername" type="text" placeholder="e.g. sales_team" required />
+          </div>
+          <div class="field">
+            <label for="newPassword">New Password</label>
+            <div class="pw-wrap">
+              <input id="newPassword" type="password" placeholder="Enter password" autocomplete="new-password" required />
+              <button type="button" id="toggleNewPw" class="pw-toggle" aria-label="Show password">Show</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="newMessageBalance">Message Balance (copied, editable)</label>
+            <input id="newMessageBalance" type="number" min="0" step="1" value="0" required />
+          </div>
+          <div class="field">
+            <label for="newAccountType">Account Type (copied, editable)</label>
+            <select id="newAccountType">
+              <option value="user">user</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="newAccountStatus">Account Status</label>
+          <select id="newAccountStatus">
+            <option value="enable">enable</option>
+            <option value="disable">disable</option>
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelNewUserBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="createUserSubmitBtn" class="btn btn-primary">Create User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script>
@@ -625,6 +747,10 @@
         users: [],
         revealedRows: new Set(),
         saving: false,
+        loadingUsers: false,
+        loadingBilling: false,
+        billingCache: null,
+        billingCachedAt: 0,
       };
 
       let toastTimer = null;
@@ -929,15 +1055,27 @@
         return `${m.currency ? m.currency + " " : ""}${m.amount}`;
       }
 
-      function resetBillingUI() {
+      function resetBillingUI(clearCache = false) {
         $("billingError").classList.add("hidden");
         $("billingEmpty").classList.add("hidden");
         $("billingGrid").classList.add("hidden");
         $("billingGrid").textContent = "";
+        if (clearCache) {
+          state.billingCache = null;
+          state.billingCachedAt = 0;
+        }
       }
 
-      async function fetchBillingInfo() {
+      async function fetchBillingInfo(force = false) {
+        if (state.loadingBilling) return;
+        const now = Date.now();
+        // Serve client-side cached billing info for 60s to avoid redundant Web App requests
+        if (!force && state.billingCache && (now - state.billingCachedAt) < 60000) {
+          showToast("Showing cached billing info (refreshed within last 60s).", "info");
+          return;
+        }
         resetBillingUI();
+        state.loadingBilling = true;
         const btn = $("fetchBillingBtn");
         btn.disabled = true;
         btn.textContent = "Fetching…";
@@ -946,8 +1084,11 @@
             action: "admin_get_billing",
             admin_username: state.adminUsername,
             admin_password: state.adminPassword,
+            force: Boolean(force),
           });
           const data = res.data || {};
+          state.billingCache = data;
+          state.billingCachedAt = Date.now();
           const lines = Array.isArray(data.credit_lines) ? data.credit_lines : [];
           if (data.checked_at) {
             $("billingMeta").textContent = `Last checked: ${data.checked_at.replace("T", " ").replace(/\.\d+Z$/, " UTC")}` +
@@ -1007,6 +1148,7 @@
           $("billingError").classList.remove("hidden");
           showToast(err.message, "err");
         } finally {
+          state.loadingBilling = false;
           btn.disabled = false;
           btn.textContent = "Fetch Billing Info";
         }
@@ -1018,7 +1160,8 @@
         state.originalUsers = [];
         state.users = [];
         state.revealedRows.clear();
-        resetBillingUI();
+        resetBillingUI(true);
+        closeNewUserModal();
         $("appView").classList.add("hidden");
         $("saveBar").classList.add("hidden");
         $("loginView").classList.remove("hidden");
@@ -1099,8 +1242,10 @@
         }
       });
 
-      // Reload latest CSV
+      // Reload latest CSV (with in-flight guard to avoid duplicate calls)
       async function reloadUsers() {
+        if (state.loadingUsers) return;
+        state.loadingUsers = true;
         $("tableError").classList.add("hidden");
         $("reloadBtn").disabled = true;
         try {
@@ -1124,6 +1269,7 @@
           $("tableError").classList.remove("hidden");
           showToast(err.message, "err");
         } finally {
+          state.loadingUsers = false;
           $("reloadBtn").disabled = false;
         }
       }
@@ -1192,7 +1338,112 @@
         }
       }
 
-      $("fetchBillingBtn").addEventListener("click", fetchBillingInfo);
+      // ---- Create New User Modal (Mirror User) ----
+      function syncMirrorFields() {
+        const selectedName = $("newMirrorUser").value;
+        const mirror = state.originalUsers.find((u) => u.original_username === selectedName);
+        if (!mirror) return;
+        $("newMessageBalance").value = String(mirror.message_balance);
+        $("newAccountType").value = mirror.account_type;
+      }
+
+      function openNewUserModal() {
+        $("newUserError").classList.add("hidden");
+        $("newUsername").value = "";
+        $("newPassword").value = "";
+        $("newPassword").type = "password";
+        $("toggleNewPw").textContent = "Show";
+        $("newAccountStatus").value = "enable";
+
+        const sel = $("newMirrorUser");
+        sel.textContent = "";
+        state.originalUsers.forEach((u) => {
+          const opt = document.createElement("option");
+          opt.value = u.original_username;
+          opt.textContent = `${u.original_username} (${u.account_type} • bal: ${u.message_balance})`;
+          sel.appendChild(opt);
+        });
+        syncMirrorFields();
+        $("newUserModal").classList.remove("hidden");
+        $("newUsername").focus();
+      }
+
+      function closeNewUserModal() {
+        $("newPassword").value = "";
+        $("newUserModal").classList.add("hidden");
+      }
+
+      $("openNewUserBtn").addEventListener("click", openNewUserModal);
+      $("closeNewUserBtn").addEventListener("click", closeNewUserModal);
+      $("cancelNewUserBtn").addEventListener("click", closeNewUserModal);
+      $("newUserModal").addEventListener("click", (e) => {
+        if (e.target === $("newUserModal")) closeNewUserModal();
+      });
+      $("newMirrorUser").addEventListener("change", syncMirrorFields);
+      $("toggleNewPw").addEventListener("click", () => {
+        const inp = $("newPassword");
+        const isPw = inp.type === "password";
+        inp.type = isPw ? "text" : "password";
+        $("toggleNewPw").textContent = isPw ? "Hide" : "Show";
+      });
+
+      $("newUserForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = $("newUserError");
+        errBox.classList.add("hidden");
+
+        const mirrorUsername = $("newMirrorUser").value.trim();
+        const username = $("newUsername").value.trim();
+        const password = $("newPassword").value; // Preserve password whitespace
+        const messageBalance = Math.max(0, Math.floor(Number($("newMessageBalance").value) || 0));
+        const accountType = $("newAccountType").value;
+        const accountStatus = $("newAccountStatus").value;
+
+        if (!mirrorUsername || !username || !password) {
+          errBox.textContent = "Mirror user, new username, and password are required.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (state.users.some((u) => u.username.trim() === username)) {
+          errBox.textContent = `Username "${username}" already exists.`;
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        const btn = $("createUserSubmitBtn");
+        btn.disabled = true;
+        btn.textContent = "Creating…";
+        try {
+          const res = await callAppsScript(state.webappUrl, {
+            action: "admin_create_user",
+            admin_username: state.adminUsername,
+            admin_password: state.adminPassword,
+            mirror_username: mirrorUsername,
+            username,
+            password,
+            message_balance: messageBalance,
+            account_type: accountType,
+            account_status: accountStatus,
+          });
+          if (!res.data || !Array.isArray(res.data.users)) {
+            throw new Error("Web App did not return updated user list. Redeploy the latest Code.gs as a New version.");
+          }
+          state.originalUsers = cloneUsers(res.data.users);
+          state.users = cloneUsers(res.data.users);
+          renderTable();
+          closeNewUserModal();
+          showToast(res.message || `Created user "${username}".`, "ok");
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+          showToast(err.message, "err");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Create User";
+        }
+      });
+
+      $("fetchBillingBtn").addEventListener("click", () => fetchBillingInfo(false));
       $("reloadBtn").addEventListener("click", reloadUsers);
       $("topSaveBtn").addEventListener("click", saveChanges);
       $("saveBtn").addEventListener("click", saveChanges);
