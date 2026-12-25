@@ -853,7 +853,7 @@
         state.user = null;
         state.activeJob = null;
         state.lastJob = null;
-        sessionStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(SESSION_KEY);
         stopPolling();
         $("connectionModal").classList.add("hidden");
         $("appShell").classList.add("hidden");
@@ -876,7 +876,7 @@
       function enterApp(user, token, activeJob, lastJob) {
         state.sessionToken = token;
         state.user = user;
-        sessionStorage.setItem(SESSION_KEY, token);
+        localStorage.setItem(SESSION_KEY, token);
         localStorage.setItem(LAST_USER_KEY, user.username || "");
         $("loginView").classList.add("hidden");
         $("appShell").classList.remove("hidden");
@@ -1496,19 +1496,24 @@
         a.download = "delivery_report.csv"; a.click(); URL.revokeObjectURL(a.href);
       });
 
-      // ---- Init: Restore Session if Tab Refreshed ----
+      // ---- Init: Restore Session across refreshes & tabs ----
       (async function init() {
         updatePreview();
         const lastUser = localStorage.getItem(LAST_USER_KEY) || "";
         if (lastUser) $("loginUsername").value = lastUser;
-        const savedToken = sessionStorage.getItem(SESSION_KEY) || "";
+        const savedToken = localStorage.getItem(SESSION_KEY) || "";
         if (!savedToken) return;
         state.sessionToken = savedToken;
         try {
           const res = await gasCall("me", {});
           enterApp(res.data.user, savedToken, res.data.active_job, res.data.last_job);
-        } catch (_) {
-          clearSessionAndShowLogin("");
+        } catch (err) {
+          // Only drop the saved token if the server explicitly rejected it as unauthorized
+          if (err && err.data && err.data.unauthorized) {
+            clearSessionAndShowLogin("");
+          } else {
+            showToast("Could not reach server to restore session. Please retry.", "err");
+          }
         }
       })();
     })();

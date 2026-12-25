@@ -736,13 +736,14 @@
       // Deployed Google Apps Script Web App URL (hardcoded for GitHub Pages)
       const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzG4VO-sGtaWNy9VaUV2WYotBuBBW3f_D7DAyXCuHHaxpgDYWDitpmrmzVBzAnKTtd-/exec";
       const LAST_USER_KEY = "wacs_admin_last_user";
+      const ADMIN_SESSION_KEY = "wacs_admin_session_token";
 
       const $ = (id) => document.getElementById(id);
 
       const state = {
-        webappUrl: "",
+        webappUrl: WEBAPP_URL,
+        sessionToken: "",
         adminUsername: "",
-        adminPassword: "", // Held in memory ONLY for re-auth on save/reload; cleared on logout
         originalUsers: [],
         users: [],
         revealedRows: new Set(),
@@ -1082,8 +1083,7 @@
         try {
           const res = await callAppsScript(state.webappUrl, {
             action: "admin_get_billing",
-            admin_username: state.adminUsername,
-            admin_password: state.adminPassword,
+            session_token: state.sessionToken,
             force: Boolean(force),
           });
           const data = res.data || {};
@@ -1154,12 +1154,14 @@
         }
       }
 
-      function logout() {
+      async function logout() {
+        const tok = state.sessionToken;
+        state.sessionToken = "";
         state.adminUsername = "";
-        state.adminPassword = "";
         state.originalUsers = [];
         state.users = [];
         state.revealedRows.clear();
+        localStorage.removeItem(ADMIN_SESSION_KEY);
         resetBillingUI(true);
         closeNewUserModal();
         $("appView").classList.add("hidden");
@@ -1167,6 +1169,11 @@
         $("loginView").classList.remove("hidden");
         $("loginPassword").value = "";
         $("loginError").classList.add("hidden");
+        if (tok) {
+          try {
+            await callAppsScript(state.webappUrl || WEBAPP_URL, { action: "logout", session_token: tok });
+          } catch (_) {}
+        }
         showToast("Signed out.");
       }
 
@@ -1219,7 +1226,11 @@
           }
           localStorage.setItem(LAST_USER_KEY, username);
           state.webappUrl = url;
-          state.adminPassword = password;
+          state.sessionToken = res.data.session_token || "";
+          if (state.sessionToken) {
+            localStorage.setItem(ADMIN_SESSION_KEY, state.sessionToken);
+          }
+          $("loginPassword").value = "";
 
           // Inform browser Credential Management API so password managers reliably offer Save
           if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
@@ -1250,9 +1261,8 @@
         $("reloadBtn").disabled = true;
         try {
           const res = await callAppsScript(state.webappUrl, {
-            action: "admin_login",
-            username: state.adminUsername,
-            password: state.adminPassword,
+            action: "admin_me",
+            session_token: state.sessionToken,
           });
           if (!res.data || !Array.isArray(res.data.users)) {
             throw new Error(
@@ -1307,8 +1317,7 @@
         try {
           const res = await callAppsScript(state.webappUrl, {
             action: "admin_update_users",
-            admin_username: state.adminUsername,
-            admin_password: state.adminPassword,
+            session_token: state.sessionToken,
             users: dirty.map((u) => ({
               original_username: u.original_username,
               username: u.username.trim(),
@@ -1319,7 +1328,6 @@
             })),
           });
           if (selfUpdate) {
-            state.adminPassword = selfUpdate.password;
             state.adminUsername = res.data.admin_username || selfUpdate.username.trim();
             $("adminChip").textContent = `Admin: ${state.adminUsername}`;
           }
@@ -1416,8 +1424,7 @@
         try {
           const res = await callAppsScript(state.webappUrl, {
             action: "admin_create_user",
-            admin_username: state.adminUsername,
-            admin_password: state.adminPassword,
+            session_token: state.sessionToken,
             mirror_username: mirrorUsername,
             username,
             password,
@@ -1462,10 +1469,30 @@
         $(id).addEventListener("change", renderTable);
       });
 
-      // Init last username (URL is hardcoded above)
-      (function init() {
+      // Init: restore admin session seamlessly on refresh (opaque token only — no password stored)
+      (async function init() {
         const lastUser = localStorage.getItem(LAST_USER_KEY) || "";
         if (lastUser) $("loginUsername").value = lastUser;
+        const savedToken = localStorage.getItem(ADMIN_SESSION_KEY) || "";
+        if (!savedToken) return;
+        state.webappUrl = validateWebAppUrl(WEBAPP_URL);
+        state.sessionToken = savedToken;
+        try {
+          const res = await callAppsScript(state.webappUrl, {
+            action: "admin_me",
+            session_token: savedToken,
+          });
+          if (res.data && Array.isArray(res.data.users)) {
+            showApp(res.data.admin_username || lastUser, res.data.users);
+          }
+        } catch (err) {
+          if (/expired|invalid|disabled|admin account required|authentication required/i.test(String(err.message || ""))) {
+            localStorage.removeItem(ADMIN_SESSION_KEY);
+            state.sessionToken = "";
+          } else {
+            showToast("Could not reach server to restore session. Please retry.", "err");
+          }
+        }
       })();
     })();
   </script>
