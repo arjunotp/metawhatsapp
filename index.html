@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self' javascript:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self' javascript:" />
   <meta name="referrer" content="no-referrer" />
-  <title>WhatsApp Admin Console</title>
+  <title>WhatsApp Campaign Studio</title>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -14,7 +14,7 @@
       --border: #e2e8f0;
       --border-strong: #cbd5e1;
       --text: #0f172a;
-      --muted: #64748b;
+      --text-muted: #64748b;
       --primary: #00a884;
       --primary-dark: #008a6c;
       --primary-soft: #e6f7f3;
@@ -26,11 +26,10 @@
       --blue-soft: #eff6ff;
       --radius: 14px;
       --radius-sm: 9px;
-      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.04);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
-
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
@@ -40,26 +39,172 @@
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
-
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: #334155;
+    }
     .hidden { display: none !important; }
-    .muted { color: var(--muted); }
-    .small { font-size: 12px; }
+    .muted { color: var(--text-muted); }
+    .small { font-size: 12.5px; margin: 2px 0 0; }
+    .mb-0 { margin-bottom: 0 !important; }
+    .mt-8 { margin-top: 8px; }
+    .mt-12 { margin-top: 12px; }
+
+    /* Login */
+    .login-screen {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(0, 168, 132, 0.12), transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(37, 99, 235, 0.08), transparent 40%),
+        var(--bg);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+    }
+    .login-brand { display: flex; align-items: center; gap: 13px; margin-bottom: 20px; }
+    .login-brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 11px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--primary); color: #fff;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .brand-logo-lg { width: 46px; height: 46px; border-radius: 13px; }
+    .brand-title { font-weight: 700; font-size: 15px; line-height: 1.2; }
+    .brand-sub { font-size: 11.5px; color: var(--text-muted); }
+
+    .nav-tabs { display: flex; background: #f1f5f9; padding: 3px; border-radius: 10px; gap: 2px; }
+    .nav-tab {
+      border: 0; background: transparent; padding: 7px 14px; border-radius: 8px;
+      font: inherit; font-size: 13px; font-weight: 500; color: var(--text-muted); cursor: pointer;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+
+    .topbar-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .balance-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .balance-pill strong { font-variant-numeric: tabular-nums; font-size: 12.5px; }
+    .balance-ok { background: var(--primary-soft); color: var(--primary-dark); border-color: #a7f3d0; }
+    .balance-low { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .balance-zero { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+
+    .user-chip {
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      font-size: 12px; font-weight: 600; color: #334155;
+      max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .status-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .status-idle { background: #f1f5f9; color: #475569; }
+    .status-active { background: var(--warn-soft); color: var(--warn); }
+    .status-active .dot { animation: pulse 1.3s ease-in-out infinite; }
+    .status-ok { background: var(--primary-soft); color: var(--primary-dark); }
+    .status-error { background: var(--danger-soft); color: var(--danger); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Layout */
+    .container { max-width: 1280px; margin: 0 auto; padding: 18px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(320px, 0.88fr); gap: 18px; align-items: start; }
+    .composer { display: flex; flex-direction: column; gap: 16px; }
+    .sidebar-sticky { position: sticky; top: 74px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow);
+    }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .card-head > div { display: flex; align-items: center; gap: 9px; }
+    .card-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .subhead { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #334155; }
+    .step-badge {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--primary-soft); color: var(--primary-dark);
+      font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; flex-shrink: 0;
+    }
+    .divider { height: 1px; background: var(--border); margin: 16px 0 14px; }
+
+    /* Forms */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    input[type="text"], input[type="url"], input[type="tel"], input[type="number"],
+    input[type="password"], input[type="search"], input[type="date"], select, textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm); font: inherit; font-size: 13.5px;
+      color: var(--text); background: var(--surface);
+    }
+    textarea { resize: vertical; min-height: 120px; border-top-left-radius: 0; border-top-right-radius: 0; }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.14);
+    }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input { flex: 1; }
+    .hint { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+    .hint.ok { color: var(--primary-dark); font-weight: 500; }
+
+    .password-wrap { position: relative; display: flex; align-items: center; }
+    .password-wrap input { padding-right: 58px; }
+    .pw-toggle {
+      position: absolute; right: 7px; border: 0; background: transparent;
+      color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600;
+      padding: 4px 6px; border-radius: 6px; cursor: pointer;
+    }
+    .pw-toggle:hover { background: var(--surface-alt); color: var(--text); }
 
     /* Buttons */
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: 1px solid transparent;
-      border-radius: var(--radius-sm);
-      padding: 8px 14px;
-      font: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid transparent; border-radius: var(--radius-sm);
+      padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 600;
+      cursor: pointer; text-decoration: none; white-space: nowrap; transition: all 0.15s;
     }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
@@ -69,689 +214,598 @@
     .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
     .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border-strong); }
     .btn-secondary:hover:not(:disabled) { background: #eef2f6; }
-    .btn-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
-    .btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--surface-alt); }
+    .btn-ghost { background: transparent; color: var(--text-muted); border-color: var(--border); }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); color: var(--text); }
     .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .link-btn { border: 0; background: none; padding: 0; color: var(--blue); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 
-    /* Inputs */
-    input[type="text"],
-    input[type="url"],
-    input[type="password"],
-    input[type="number"],
-    input[type="search"],
-    select {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-sm);
-      font: inherit;
-      font-size: 13.5px;
-      color: var(--text);
-      background: var(--surface);
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.14);
-    }
-    input:disabled, select:disabled {
-      background: #f1f5f9;
-      color: var(--muted);
-      cursor: not-allowed;
-    }
+    /* Segmented */
+    .segmented { display: inline-flex; background: #f1f5f9; padding: 3px; border-radius: 9px; }
+    .seg-btn { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
+    .seg-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
 
-    .field { margin-bottom: 13px; }
-    .field label {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 5px;
-    }
-
-    /* Alerts & Badges */
-    .alert {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      font-size: 12.5px;
-      margin-bottom: 13px;
-    }
-    .alert-error { background: var(--danger-soft); border: 1px solid #fecaca; color: var(--danger); }
-    .alert-info { background: var(--blue-soft); border: 1px solid #bfdbfe; color: #1e40af; }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-    }
+    /* Badges & Alerts */
+    .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+    .badge-neutral { background: #f1f5f9; color: #475569; }
     .badge-green { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-amber { background: var(--warn-soft); color: var(--warn); }
     .badge-red { background: var(--danger-soft); color: var(--danger); }
     .badge-blue { background: var(--blue-soft); color: var(--blue); }
-    .badge-amber { background: var(--warn-soft); color: var(--warn); }
 
-    /* Login Screen */
-    .login-screen {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background:
-        radial-gradient(circle at 12% 18%, rgba(0, 168, 132, 0.12), transparent 40%),
-        radial-gradient(circle at 88% 82%, rgba(37, 99, 235, 0.08), transparent 40%),
-        var(--bg);
+    .banner { padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: 14px; font-size: 13px; font-weight: 500; }
+    .banner-danger { background: var(--danger-soft); border: 1px solid #fecaca; color: var(--danger); }
+    .inline-alert { margin-top: 8px; padding: 9px 12px; border-radius: var(--radius-sm); font-size: 12.5px; }
+    .inline-alert-error { background: var(--danger-soft); border: 1px solid #fecaca; color: var(--danger); }
+    .inline-alert-info { background: var(--blue-soft); border: 1px solid #bfdbfe; color: #1e40af; }
+
+    /* Formatting Toolbar */
+    .toolbar {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 3px;
+      padding: 6px; border: 1px solid var(--border-strong); border-bottom: 0;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--surface-alt);
     }
-
-    .login-card {
-      width: 100%;
-      max-width: 440px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 28px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+    .tool-btn { border: 0; background: transparent; padding: 5px 9px; border-radius: 6px; font: inherit; font-size: 12.5px; color: #334155; cursor: pointer; }
+    .tool-btn:hover { background: #e2e8f0; }
+    .tool-sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 3px; }
+    .char-counter { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .char-counter.warn { color: var(--danger); }
+    .format-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .emoji-wrap { position: relative; }
+    .emoji-popover {
+      position: absolute; top: 34px; left: 0; z-index: 20;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14); padding: 8px;
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; width: 216px;
     }
+    .emoji-item { border: 0; background: transparent; font-size: 18px; padding: 4px; border-radius: 6px; cursor: pointer; }
+    .emoji-item:hover { background: #f1f5f9; }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    /* Dropzones & Local Image Card */
+    .dropzone {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      padding: 20px 14px; border: 2px dashed var(--border-strong); border-radius: var(--radius);
+      background: var(--surface-alt); cursor: pointer; text-align: center; transition: all 0.15s;
     }
-
-    .login-brand { margin-bottom: 20px; }
-    .login-brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
-    .login-brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
-
-    .brand-logo {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      background: var(--primary);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
+    .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: var(--primary-soft); }
+    .dropzone-icon {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+      color: var(--primary-dark); background: #d1fae5; padding: 5px 9px; border-radius: 8px;
     }
-    .brand-logo-sm { width: 34px; height: 34px; border-radius: 10px; }
+    .dropzone-sub { font-size: 12px; color: var(--text-muted); }
 
-    .pw-wrap { position: relative; display: flex; align-items: center; }
-    .pw-wrap input { padding-right: 56px; }
-    .pw-toggle {
-      position: absolute;
-      right: 6px;
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font: inherit;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 4px 7px;
-      border-radius: 6px;
-      cursor: pointer;
+    .local-img-card {
+      display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+      border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-alt);
     }
-    .pw-toggle:hover { background: var(--surface-alt); color: var(--text); }
+    .local-img-card img { width: 68px; height: 52px; object-fit: cover; border-radius: 7px; border: 1px solid var(--border); flex-shrink: 0; }
+    .local-img-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+    .local-img-info strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    .login-note {
-      margin-top: 16px;
-      padding-top: 13px;
-      border-top: 1px solid var(--border);
-      font-size: 11.5px;
-      color: var(--muted);
-      line-height: 1.45;
+    /* CSV Panel */
+    .csv-panel { margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; background: #fcfdfe; }
+    .csv-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .column-detect-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+    .detect-head > div:first-child { display: flex; align-items: center; gap: 8px; }
+    .detect-label { font-size: 12.5px; font-weight: 700; }
+    .toggle-align { display: flex; flex-direction: column; justify-content: flex-end; }
+    .switch-row { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .switch-row input { width: 16px; height: 16px; accent-color: var(--primary); }
+    .stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .stat-chip { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .stat-chip span { display: block; font-size: 11px; color: var(--text-muted); }
+    .stat-chip strong { font-size: 16px; font-weight: 700; }
+    .issues-box { margin-top: 8px; max-height: 150px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 8px 10px; font-size: 12px; }
+    .issue-line { padding: 3px 0; border-bottom: 1px dashed #eef2f6; }
+    .issue-line:last-child { border-bottom: 0; }
+    .csv-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .data-table th, .data-table td { padding: 8px 11px; text-align: left; border-bottom: 1px solid #eef2f6; white-space: nowrap; }
+    .data-table th { background: var(--surface-alt); font-weight: 600; color: #334155; }
+    .data-table tbody tr:last-child td { border-bottom: 0; }
+    .data-table th.col-selected, .data-table td.col-selected { background: var(--primary-soft); color: #065f46; font-weight: 600; }
+    .empty-cell { text-align: center !important; color: var(--text-muted); padding: 24px !important; }
+
+    /* Consent & Launch */
+    .consent-row { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); font-size: 13px; cursor: pointer; }
+    .consent-row input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--primary); }
+    .launch-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+    .launch-summary { font-size: 12.5px; color: var(--text-muted); }
+
+    /* Preview */
+    .wa-stage { border-radius: 12px; padding: 14px; background-color: #efeae2; background-image: radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px); background-size: 14px 14px; }
+    .wa-bubble { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14); }
+    .wa-image-box { background: #e2e8f0; min-height: 140px; max-height: 210px; overflow: hidden; display: grid; place-items: center; }
+    .wa-image-box img { width: 100%; max-height: 210px; object-fit: cover; display: block; }
+    .wa-image-placeholder { font-size: 12px; color: #64748b; padding: 20px; text-align: center; }
+    .wa-body { padding: 10px 12px 4px; font-size: 13.5px; line-height: 1.45; color: #111b21; overflow-wrap: anywhere; }
+    .wa-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+    .wa-codeblock { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; background: #f1f5f9; padding: 6px 8px; border-radius: 6px; margin: 4px 0; white-space: pre-wrap; }
+    .wa-quote { border-left: 3px solid var(--primary); padding-left: 8px; color: #475569; margin: 3px 0; }
+    .wa-list-item { padding-left: 14px; text-indent: -10px; margin: 1px 0; }
+    .wa-time { text-align: right; font-size: 10.5px; color: #667781; padding: 0 12px 8px; }
+    .wa-buttons { border-top: 1px solid #e9edef; }
+    .wa-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; font-size: 13px; font-weight: 600; color: #027eb5; border-bottom: 1px solid #e9edef; }
+    .wa-btn:last-child { border-bottom: 0; }
+
+    /* Tracker */
+    .stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+    .step { text-align: center; font-size: 10.5px; color: var(--text-muted); padding: 6px 4px; border-radius: 8px; background: var(--surface-alt); border: 1px solid var(--border); font-weight: 600; }
+    .step span { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #e2e8f0; color: #475569; font-size: 10px; margin-right: 3px; }
+    .step.active { border-color: #f59e0b; background: var(--warn-soft); color: var(--warn); }
+    .step.active span { background: #f59e0b; color: #fff; }
+    .step.done { border-color: #a7f3d0; background: var(--primary-soft); color: var(--primary-dark); }
+    .step.done span { background: var(--primary); color: #fff; }
+    .step.error { border-color: #fecaca; background: var(--danger-soft); color: var(--danger); }
+    .step.error span { background: var(--danger); color: #fff; }
+
+    .tracker-meta { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; margin-bottom: 10px; }
+    .progress-bar { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--primary); transition: width 0.3s ease; }
+    .progress-labels { display: flex; justify-content: space-between; font-size: 12px; margin-top: 5px; }
+    .tracker-actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
+    .log-box {
+      margin-top: 10px; max-height: 185px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: var(--radius-sm); background: #0f172a; color: #e2e8f0; padding: 9px 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5;
     }
+    .log-empty { color: #94a3b8; }
+    .log-line { margin-bottom: 3px; word-break: break-word; }
+    .log-line.error { color: #fca5a5; }
+    .log-line.warning { color: #fcd34d; }
+    .log-time { color: #64748b; margin-right: 6px; }
 
-    /* Topbar & Main Shell */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .topbar-inner {
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 12px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-
-    .brand-title { font-weight: 700; font-size: 15px; line-height: 1.2; }
-    .brand-sub { font-size: 11.5px; color: var(--muted); }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .admin-chip {
-      padding: 5px 11px;
-      border-radius: 999px;
-      background: var(--blue-soft);
-      color: var(--blue);
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .container {
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 20px 20px 90px;
-    }
-
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .metric {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      box-shadow: var(--shadow);
-    }
-    .metric span { display: block; font-size: 12px; color: var(--muted); }
-    .metric strong { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    /* Reports */
+    .metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .metric { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+    .metric-label { font-size: 12px; color: var(--text-muted); display: block; }
+    .metric strong { font-size: 22px; font-weight: 700; }
     .text-green { color: var(--primary-dark); }
-    .text-red { color: var(--danger); }
     .text-blue { color: var(--blue); }
+    .text-red { color: var(--danger); }
+    .filter-row-dates { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 145px auto; gap: 10px; align-items: center; }
+    .date-filter-field { display: flex; align-items: center; gap: 6px; }
+    .date-filter-field label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .date-filter-field input[type="date"] { width: 145px; }
 
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-      box-shadow: var(--shadow);
-    }
+    /* Modal */
+    .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 20px; }
+    .modal-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2); }
+    .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .modal-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .kv-grid { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+    .kv-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 13px; font-size: 13px; border-bottom: 1px solid #eef2f6; }
+    .kv-row:last-child { border-bottom: 0; }
+    .kv-row > span:first-child { color: var(--text-muted); font-weight: 500; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
-    }
-    .card-head h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
-    .card-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
-
-    .filter-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 160px 160px;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-    }
-
-    .billing-card {
-      margin-bottom: 16px;
-    }
-
-    .billing-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 12px;
-    }
-
-    .credit-box {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 13px 15px;
-      background: var(--surface-alt);
-    }
-
-    .credit-box-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .credit-entity {
-      font-weight: 700;
-      font-size: 14px;
-      color: var(--text);
-    }
-
-    .credit-kv {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      font-size: 12.5px;
-      padding: 3px 0;
-    }
-
-    .credit-kv span { color: var(--muted); }
-    .credit-kv strong { font-variant-numeric: tabular-nums; }
-    .credit-balance-val { color: var(--primary-dark); font-size: 14px; }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 820px;
-    }
-    th, td {
-      padding: 10px 12px;
-      text-align: left;
-      border-bottom: 1px solid #eef2f6;
-      vertical-align: middle;
-    }
-    th {
-      background: var(--surface-alt);
-      font-size: 12px;
-      font-weight: 700;
-      color: #334155;
-      white-space: nowrap;
-    }
-    tbody tr:last-child td { border-bottom: 0; }
-    tbody tr.dirty { background: #fffdf5; }
-    tbody tr.disabled-row { background: #fefafa; }
-
-    .cell-user { min-width: 165px; }
-    .cell-pw { min-width: 210px; }
-    .cell-type { min-width: 115px; }
-    .cell-status { min-width: 125px; }
-    .cell-balance { min-width: 215px; }
-    .self-tag {
-      display: inline-block;
-      margin-top: 3px;
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--blue);
-    }
-
-    .balance-control {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .balance-control input {
-      width: 105px;
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-    }
-    .nudge-btn {
-      padding: 6px 8px;
-      font-size: 11px;
-      font-weight: 700;
-      border: 1px solid var(--border-strong);
-      border-radius: 7px;
-      background: var(--surface-alt);
-      color: #334155;
-      cursor: pointer;
-    }
-    .nudge-btn:hover { background: var(--primary-soft); color: var(--primary-dark); border-color: #a7f3d0; }
-
-    .empty-cell {
-      text-align: center;
-      color: var(--muted);
-      padding: 28px !important;
-    }
-
-    /* Status select tinting */
-    select.status-enable {
-      border-color: #86efac;
-      background: #f0fdf4;
-      color: #166534;
-      font-weight: 600;
-    }
-    select.status-disable {
-      border-color: #fca5a5;
-      background: #fef2f2;
-      color: #991b1b;
-      font-weight: 600;
-    }
-
-    /* Sticky Save Bar */
-    .save-bar {
-      position: fixed;
-      left: 50%;
-      bottom: 18px;
-      transform: translateX(-50%);
-      z-index: 40;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 11px 18px;
-      border-radius: 14px;
-      background: #0f172a;
-      color: #f8fafc;
-      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
-      max-width: calc(100vw - 32px);
-    }
-    .save-bar span { font-size: 13px; font-weight: 600; }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      right: 20px;
-      bottom: 20px;
-      z-index: 60;
-      max-width: 380px;
-      padding: 11px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      color: #fff;
-      background: #0f172a;
-      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24);
-    }
+    .toast { position: fixed; right: 18px; bottom: 18px; z-index: 90; max-width: 380px; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: #0f172a; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25); }
     .toast.ok { background: #065f46; }
     .toast.err { background: #991b1b; }
 
-    /* Create User Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 70;
-      background: rgba(15, 23, 42, 0.48);
-      backdrop-filter: blur(3px);
-      display: grid;
-      place-items: center;
-      padding: 20px;
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar-sticky { position: static; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filter-row-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    .modal-card {
-      width: 100%;
-      max-width: 500px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
-    }
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .modal-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
-    .modal-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .mirror-note {
-      font-size: 11.5px;
-      color: var(--muted);
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 9px 11px;
-      margin-bottom: 13px;
-      line-height: 1.45;
-    }
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 14px;
-    }
-
-    @media (max-width: 900px) {
-      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .filter-row { grid-template-columns: 1fr; }
+    @media (max-width: 640px) {
       .grid-2 { grid-template-columns: 1fr; }
+      .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filter-row-dates { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <!-- ADMIN LOGIN SCREEN -->
-  <section id="loginView" class="login-screen" aria-label="Admin Sign In">
+  <!-- LOGIN VIEW (MINIMAL) -->
+  <section id="loginView" class="login-screen" aria-label="Sign in">
     <div class="login-card">
-      <div class="brand login-brand">
-        <div class="brand-logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-            <path d="M12 2 4 5v6.1c0 5 3.4 9.7 8 10.9 4.6-1.2 8-5.9 8-10.9V5l-8-3Zm-1 14-3.5-3.5 1.4-1.4L11 13.2l4.6-4.6 1.4 1.4L11 16Z"/>
+      <div class="login-brand">
+        <div class="brand-logo brand-logo-lg" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.7.8-.8 1-.2.2-.3.2-.5.1-1.4-.7-2.4-1.3-3.3-2.9-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 3 4.6 4.1 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3Z"/>
           </svg>
         </div>
-        <div>
-          <h1>WhatsApp Admin Console</h1>
-          <p>Manage user accounts, status, and message balances</p>
-        </div>
+        <h1>WhatsApp Campaign Studio</h1>
       </div>
 
-      <div id="loginError" class="alert alert-error hidden" role="alert"></div>
+      <div id="loginError" class="inline-alert inline-alert-error hidden" role="alert"></div>
 
-      <!-- Standard form + autocomplete enables browser password saving -->
-      <form id="loginForm" name="adminLoginForm" method="post" action="javascript:void(0)" autocomplete="on">
+      <form id="loginForm" method="post" action="javascript:void(0)" autocomplete="on">
         <div class="field">
-          <label for="loginUsername">Admin Username</label>
-          <input id="loginUsername" name="username" type="text" placeholder="Enter admin username" autocomplete="username" required />
+          <label for="loginUsername">Username</label>
+          <input id="loginUsername" name="username" type="text" placeholder="Enter your username" autocomplete="username" required />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
-          <div class="pw-wrap">
-            <input id="loginPassword" name="password" type="password" placeholder="Enter password" autocomplete="current-password" required />
-            <button type="button" id="toggleLoginPw" class="pw-toggle" aria-label="Show password">Show</button>
+          <div class="password-wrap">
+            <input id="loginPassword" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+            <button type="button" id="togglePasswordBtn" class="pw-toggle" aria-label="Show password">Show</button>
           </div>
         </div>
-        <button type="submit" id="loginBtn" class="btn btn-primary btn-lg btn-block">
-          Sign In as Admin
-        </button>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-lg btn-block mt-12">Sign In</button>
       </form>
-
-      <div class="login-note">
-        Requires an enabled account with <strong>Account Type = admin</strong> in your Google Drive CSV. Your browser can securely save your login after signing in; passwords are never written to <code>localStorage</code>.
-      </div>
     </div>
   </section>
 
-  <!-- ADMIN DASHBOARD -->
-  <div id="appView" class="hidden">
+  <!-- APP SHELL -->
+  <div id="appShell" class="hidden">
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
-          <div class="brand-logo brand-logo-sm" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M12 2 4 5v6.1c0 5 3.4 9.7 8 10.9 4.6-1.2 8-5.9 8-10.9V5l-8-3Zm-1 14-3.5-3.5 1.4-1.4L11 13.2l4.6-4.6 1.4 1.4L11 16Z"/>
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.7.8-.8 1-.2.2-.3.2-.5.1-1.4-.7-2.4-1.3-3.3-2.9-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 3 4.6 4.1 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3Z"/>
             </svg>
           </div>
           <div>
-            <div class="brand-title">WhatsApp Admin Console</div>
-            <div class="brand-sub">CSV User &amp; Balance Manager</div>
+            <div class="brand-title">WhatsApp Campaign Studio</div>
+            <div class="brand-sub">Cloud Background Sender</div>
           </div>
         </div>
 
-        <div class="topbar-actions">
-          <span class="admin-chip" id="adminChip">Admin</span>
-          <button type="button" id="reloadBtn" class="btn btn-secondary btn-sm">Reload CSV</button>
-          <button type="button" id="topSaveBtn" class="btn btn-primary btn-sm" disabled>Save Changes</button>
+        <nav class="nav-tabs" role="tablist">
+          <button class="nav-tab active" data-tab="campaign" role="tab" aria-selected="true">Campaign</button>
+          <button class="nav-tab" data-tab="reports" role="tab" aria-selected="false">Delivery Report</button>
+        </nav>
+
+        <div class="topbar-right">
+          <div class="balance-pill balance-ok" id="balancePill">
+            <span>Balance:</span>
+            <strong id="balanceCount">0</strong>
+          </div>
+          <div class="status-pill status-idle" id="headerStatusPill">
+            <span class="dot"></span>
+            <span id="headerStatusText">Idle</span>
+          </div>
+          <button type="button" id="openConnectionBtn" class="btn btn-secondary btn-sm">Validate Connection</button>
+          <div class="user-chip"><span id="currentUserName">user</span></div>
           <button type="button" id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
         </div>
       </div>
     </header>
 
     <main class="container">
-      <div class="metrics">
-        <div class="metric"><span>Total Users</span><strong id="mTotal">0</strong></div>
-        <div class="metric"><span>Enabled</span><strong id="mEnabled" class="text-green">0</strong></div>
-        <div class="metric"><span>Disabled</span><strong id="mDisabled" class="text-red">0</strong></div>
-        <div class="metric"><span>Admins</span><strong id="mAdmins" class="text-blue">0</strong></div>
-        <div class="metric"><span>Total Balance</span><strong id="mBalance">0</strong></div>
-      </div>
+      <!-- CAMPAIGN TAB -->
+      <section id="tab-campaign" class="tab-panel active">
+        <div id="balanceZeroBanner" class="banner banner-danger hidden">
+          Last known message balance is <strong>0</strong>. Submitting will re-check the live CSV balance before sending.
+        </div>
 
-      <div class="card billing-card">
-        <div class="card-head">
-          <div>
-            <h2>Meta Credit Line &amp; Billing</h2>
-            <p id="billingMeta">Live fetch from Meta Graph API (<code>extendedcredits</code>). Requires <code>BUSINESS_ID</code> and <code>business_management</code> permission.</p>
+        <div class="workspace">
+          <div class="composer">
+            <!-- Step 1 -->
+            <div class="card">
+              <div class="card-head">
+                <div><span class="step-badge">1</span><h2>Template &amp; Header Image</h2></div>
+                <div class="segmented" role="group">
+                  <button type="button" class="seg-btn active" data-mode="new">New template</button>
+                  <button type="button" class="seg-btn" data-mode="existing">Existing template</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="imageFileInput">Header Image (JPEG / PNG)</label>
+                <label class="dropzone" id="imageDropzone" for="imageFileInput">
+                  <input id="imageFileInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden />
+                  <div class="dropzone-icon">IMG</div>
+                  <div><strong>Click to choose an image</strong> or drag and drop</div>
+                  <div class="dropzone-sub">JPEG or PNG up to 5 MiB — uploaded securely via Apps Script</div>
+                </label>
+
+                <div id="localImageCard" class="local-img-card hidden">
+                  <img id="localImageThumb" alt="Selected local image" />
+                  <div class="local-img-info">
+                    <strong id="localImageName">banner.jpg</strong>
+                    <span class="hint" id="localImageMeta"></span>
+                    <span class="hint ok">Ready for background upload to Meta</span>
+                  </div>
+                  <button type="button" id="clearLocalImageBtn" class="btn btn-sm btn-ghost">Remove</button>
+                </div>
+              </div>
+
+              <div id="existingTemplateFields" class="hidden">
+                <div class="field">
+                  <label for="existingTemplateName">Approved Template Name</label>
+                  <div class="input-row">
+                    <input id="existingTemplateName" type="text" placeholder="qa_2026_12_25_..." />
+                    <button type="button" id="loadTemplatesBtn" class="btn btn-secondary">Load from Meta</button>
+                  </div>
+                  <select id="templatePicker" class="hidden mt-8"></select>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="existingLanguage">Language Code</label>
+                    <input id="existingLanguage" type="text" value="en_US" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div id="newTemplateCard" class="card">
+              <div class="card-head">
+                <div><span class="step-badge">2</span><h2>Promotion Message</h2></div>
+                <span class="char-counter" id="charCounter">0 / 1024</span>
+              </div>
+
+              <div class="toolbar" role="toolbar">
+                <button type="button" class="tool-btn" data-format="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+                <button type="button" class="tool-btn" data-format="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+                <button type="button" class="tool-btn" data-format="strike" title="Strikethrough"><s>S</s></button>
+                <button type="button" class="tool-btn" data-format="mono" title="Inline code"><code>&lt;/&gt;</code></button>
+                <button type="button" class="tool-btn" data-format="codeblock" title="Code block">```</button>
+                <span class="tool-sep"></span>
+                <button type="button" class="tool-btn" data-format="bullet">• List</button>
+                <button type="button" class="tool-btn" data-format="number">1. List</button>
+                <button type="button" class="tool-btn" data-format="quote">&gt; Quote</button>
+                <span class="tool-sep"></span>
+                <div class="emoji-wrap">
+                  <button type="button" class="tool-btn" id="emojiToggleBtn">😊</button>
+                  <div id="emojiPopover" class="emoji-popover hidden"></div>
+                </div>
+              </div>
+
+              <textarea id="messageText" rows="6" maxlength="1024" placeholder="Write your promotion message...&#10;&#10;*Flash Sale — 30% Off!*&#10;- Free express shipping&#10;- Limited time only"></textarea>
+              <div id="placeholderWarn" class="inline-alert inline-alert-error hidden">
+                Template variables like <code>{{1}}</code> are not supported in static campaigns. Please remove them.
+              </div>
+              <div class="format-legend">
+                <span><code>*bold*</code></span><span><code>_italic_</code></span><span><code>~strike~</code></span>
+                <span><code>`mono`</code></span><span><code>```block```</code></span><span><code>- bullet</code></span>
+                <span><code>1. numbered</code></span><span><code>&gt; quote</code></span>
+              </div>
+
+              <div class="divider"></div>
+              <h3 class="subhead">Action Buttons &amp; Template Info</h3>
+              <div class="grid-2">
+                <div class="field"><label for="callButtonText">Call Button Label</label><input id="callButtonText" type="text" maxlength="25" value="Call" /></div>
+                <div class="field"><label for="callPhone">Call Phone Number</label><input id="callPhone" type="tel" value="+919633880969" /></div>
+                <div class="field"><label for="websiteButtonText">Website Button Label</label><input id="websiteButtonText" type="text" maxlength="25" value="Menu" /></div>
+                <div class="field"><label for="websiteUrl">Website URL (HTTPS)</label><input id="websiteUrl" type="url" placeholder="https://example.com/offer" /></div>
+                <div class="field"><label for="templatePrefix">Template Name Prefix</label><input id="templatePrefix" type="text" value="" /></div>
+                <div class="field"><label for="language">Language Code</label><input id="language" type="text" value="en_US" /></div>
+              </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="card">
+              <div class="card-head">
+                <div><span class="step-badge">3</span><h2>Upload Contacts CSV</h2></div>
+                <span id="contactsConfirmedBadge" class="badge badge-neutral">Not uploaded</span>
+              </div>
+
+              <label class="dropzone" id="csvDropzone" for="csvFileInput">
+                <input id="csvFileInput" type="file" accept=".csv,text/csv" hidden />
+                <div class="dropzone-icon">CSV</div>
+                <div><strong>Click to upload CSV</strong> or drag and drop</div>
+                <div class="dropzone-sub">Auto-detects phone column, validates &amp; deduplicates right in your browser</div>
+              </label>
+
+              <div id="csvConfirmPanel" class="csv-panel hidden">
+                <div class="csv-meta">
+                  <div><strong id="csvFileName">contacts.csv</strong> <span class="muted" id="csvRowSummary"></span></div>
+                  <button type="button" id="csvClearBtn" class="btn btn-sm btn-ghost">Remove</button>
+                </div>
+
+                <div class="column-detect-box">
+                  <div class="detect-head">
+                    <div>
+                      <span class="detect-label">Detected contact number column</span>
+                      <span id="detectConfidence" class="badge badge-green">High confidence</span>
+                    </div>
+                    <div class="hint" id="detectReason"></div>
+                  </div>
+                  <div class="grid-2 mt-8">
+                    <div class="field mb-0">
+                      <label for="phoneColumnSelect">Confirm or change phone column</label>
+                      <select id="phoneColumnSelect"></select>
+                    </div>
+                    <div class="field mb-0 toggle-align">
+                      <label class="switch-row" for="dedupeToggle">
+                        <input id="dedupeToggle" type="checkbox" checked />
+                        <span>Deduplicate contact numbers</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="table-wrap mt-12"><table class="data-table" id="csvPreviewTable"></table></div>
+                <div class="stat-strip mt-12" id="csvValidationStats"></div>
+                <div id="csvBalanceWarning" class="inline-alert inline-alert-error hidden"></div>
+
+                <div id="csvIssuesWrap" class="hidden mt-8">
+                  <button type="button" class="link-btn" id="toggleIssuesBtn">Show skipped / duplicate details</button>
+                  <div id="csvIssuesList" class="issues-box hidden"></div>
+                </div>
+
+                <div class="csv-actions mt-12">
+                  <button type="button" id="downloadCleanCsvBtn" class="btn btn-secondary">Download Cleaned CSV</button>
+                  <button type="button" id="confirmContactsBtn" class="btn btn-primary">Confirm Contact Numbers</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="card">
+              <div class="card-head">
+                <div><span class="step-badge">4</span><h2>Submit &amp; Background Auto-Send</h2></div>
+              </div>
+              <div class="inline-alert inline-alert-info" style="margin-top:0;margin-bottom:12px;">
+                Runs in the background via Google Apps Script. Once submitted, you can safely <strong>close this tab or lock your phone</strong> and check status later from any device. Failed or untried messages are automatically refunded from <code>campaign_logs.csv</code>.
+              </div>
+              <label class="consent-row" for="optInCheck">
+                <input id="optInCheck" type="checkbox" />
+                <span>I confirm all recipients have opted in to receive WhatsApp marketing messages.</span>
+              </label>
+              <div id="launchBalanceError" class="inline-alert inline-alert-error hidden" role="alert"></div>
+              <div class="launch-bar">
+                <div class="launch-summary" id="launchSummary">Confirm contacts and upload an image to launch.</div>
+                <button type="button" id="startCampaignBtn" class="btn btn-primary btn-lg">Submit &amp; Auto-Send</button>
+              </div>
+            </div>
           </div>
-          <button type="button" id="fetchBillingBtn" class="btn btn-secondary btn-sm">Fetch Billing Info</button>
+
+          <!-- RIGHT COLUMN -->
+          <aside class="sidebar-sticky">
+            <div class="card">
+              <div class="card-head"><h2>WhatsApp Live Preview</h2><span class="badge badge-neutral">Marketing</span></div>
+              <div class="wa-stage">
+                <div class="wa-bubble">
+                  <div class="wa-image-box">
+                    <div class="wa-image-placeholder" id="previewImagePlaceholder">Header image preview (upload JPEG/PNG)</div>
+                    <img id="previewImage" class="hidden" alt="Campaign header" />
+                  </div>
+                  <div class="wa-body" id="previewBody"><span class="muted">Your formatted promotion message will appear here…</span></div>
+                  <div class="wa-time">18:30</div>
+                  <div class="wa-buttons" id="previewButtons">
+                    <div class="wa-btn"><span>📞</span><span id="previewCallText">Call</span></div>
+                    <div class="wa-btn"><span>↗</span><span id="previewWebsiteText">Menu</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h2>Background Campaign Status</h2><span id="approvalBadge" class="badge badge-neutral">Idle</span></div>
+              <div class="stepper" id="phaseStepper">
+                <div class="step" data-phase="uploading_image"><span>1</span>Image</div>
+                <div class="step" data-phase="creating_template"><span>2</span>Submitted</div>
+                <div class="step" data-phase="awaiting_approval"><span>3</span>Approval</div>
+                <div class="step" data-phase="sending"><span>4</span>Sending</div>
+              </div>
+              <div class="tracker-meta">
+                <div><span class="muted">Template:</span> <code id="trackTemplateName">—</code></div>
+                <div><span class="muted">Checks:</span> <span id="trackChecks">0</span> <span id="trackLastTick" class="muted"></span></div>
+                <div id="trackRefundRow" class="hidden"><span class="muted">Refunded:</span> <strong id="trackRefundCount" class="text-green">0</strong></div>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+              <div class="progress-labels">
+                <span id="progressCounts">0 / 0 processed</span>
+                <span id="progressDetail" class="muted"></span>
+              </div>
+              <div id="trackerError" class="inline-alert inline-alert-error hidden"></div>
+              <div class="tracker-actions">
+                <button type="button" id="refreshStatusBtn" class="btn btn-secondary btn-sm">Refresh Status</button>
+                <button type="button" id="checkNowBtn" class="btn btn-secondary btn-sm" disabled>Check Approval Now</button>
+                <button type="button" id="cancelCampaignBtn" class="btn btn-danger btn-sm" disabled>Cancel</button>
+              </div>
+              <div class="log-box" id="activityLog"><div class="log-empty">Live updates persist in Google Drive — safe to close tab.</div></div>
+            </div>
+          </aside>
         </div>
+      </section>
 
-        <div id="billingError" class="alert alert-error hidden"></div>
-        <div id="billingEmpty" class="alert alert-info hidden"></div>
-        <div id="billingGrid" class="billing-grid hidden"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2>User Accounts</h2>
-            <p>Edit usernames, passwords, roles, status (enable/disable), and message balances. Meta API tokens and IDs stay protected and unchanged.</p>
+      <!-- REPORTS TAB -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Delivery Report</h2>
+              <p class="muted small">Loaded from your Drive <code>campaign_logs.csv</code>. Filter by date, status, or search.</p>
+            </div>
+            <div class="btn-group">
+              <label class="switch-row" for="latestOnlyToggle"><input id="latestOnlyToggle" type="checkbox" checked /><span>Latest per recipient</span></label>
+              <button type="button" id="refreshReportBtn" class="btn btn-secondary btn-sm">Refresh</button>
+              <button type="button" id="downloadReportBtn" class="btn btn-primary btn-sm">Download CSV</button>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span id="unsavedBadge" class="badge badge-amber hidden">0 unsaved</span>
-            <button type="button" id="openNewUserBtn" class="btn btn-primary btn-sm">+ New User</button>
+
+          <div class="metric-grid">
+            <div class="metric"><span class="metric-label">Total</span><strong id="mTotal">0</strong></div>
+            <div class="metric"><span class="metric-label">Sent</span><strong id="mSent" class="text-green">0</strong></div>
+            <div class="metric"><span class="metric-label">Failed</span><strong id="mFailed" class="text-red">0</strong></div>
+            <div class="metric"><span class="metric-label">Queued</span><strong id="mQueued">0</strong></div>
+            <div class="metric"><span class="metric-label">Refunded</span><strong id="mRefunded" class="text-blue">0</strong></div>
+          </div>
+
+          <div class="filter-row-dates">
+            <input id="reportSearch" type="search" placeholder="Search phone, template, campaign ID, or error..." />
+            <div class="date-filter-field"><label for="reportFromDate">From</label><input id="reportFromDate" type="date" /></div>
+            <div class="date-filter-field"><label for="reportToDate">To</label><input id="reportToDate" type="date" /></div>
+            <select id="reportStatusFilter">
+              <option value="">All statuses</option>
+              <option value="sent">sent</option>
+              <option value="failed">failed</option>
+              <option value="queued">queued</option>
+              <option value="refunded">refunded</option>
+            </select>
+            <button type="button" id="clearReportDatesBtn" class="btn btn-ghost btn-sm" disabled>Clear dates</button>
+          </div>
+
+          <div class="table-wrap mt-12">
+            <table class="data-table">
+              <thead><tr><th>Phone</th><th>Template</th><th>Status</th><th>Campaign ID</th><th>Message ID</th><th>Error</th><th>Updated</th></tr></thead>
+              <tbody id="reportTableBody"><tr><td colspan="7" class="empty-cell">No records yet.</td></tr></tbody>
+            </table>
           </div>
         </div>
-
-        <div class="filter-row">
-          <input id="searchInput" type="search" placeholder="Search by username..." />
-          <select id="statusFilter" aria-label="Filter by account status">
-            <option value="">All statuses</option>
-            <option value="enable">Enabled only</option>
-            <option value="disable">Disabled only</option>
-          </select>
-          <select id="typeFilter" aria-label="Filter by account type">
-            <option value="">All types</option>
-            <option value="admin">Admin only</option>
-            <option value="user">User only</option>
-          </select>
-        </div>
-
-        <div id="tableError" class="alert alert-error hidden"></div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Username</th>
-                <th>Password</th>
-                <th>Account Type</th>
-                <th>Account Status</th>
-                <th>Message Balance</th>
-              </tr>
-            </thead>
-            <tbody id="usersTbody">
-              <tr><td colspan="5" class="empty-cell">No users loaded.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      </section>
     </main>
   </div>
 
-  <!-- STICKY SAVE BAR -->
-  <div id="saveBar" class="save-bar hidden" role="region" aria-label="Unsaved changes">
-    <span id="saveBarText">1 unsaved change</span>
-    <button type="button" id="discardBtn" class="btn btn-ghost btn-sm" style="color:#e2e8f0;border-color:#334155;">Discard</button>
-    <button type="button" id="saveBtn" class="btn btn-primary btn-sm">Save to CSV</button>
-  </div>
-
-  <!-- CREATE NEW USER MODAL -->
-  <div id="newUserModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="newUserTitle">
+  <!-- CONNECTION STATUS MODAL (MINIMAL — NO IDS/TOKENS) -->
+  <div id="connectionModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <div>
-          <h2 id="newUserTitle">Create New User</h2>
-          <p>Mirror Meta configuration, balance, and role from an existing user.</p>
-        </div>
-        <button type="button" id="closeNewUserBtn" class="btn btn-sm btn-ghost">Close</button>
+        <div><h2>Connection Status</h2><p class="muted small">Live check against Meta Cloud API.</p></div>
+        <button type="button" id="closeConnectionBtn" class="btn btn-sm btn-ghost">Close</button>
       </div>
-
-      <div id="newUserError" class="alert alert-error hidden" role="alert"></div>
-
-      <form id="newUserForm" autocomplete="off">
-        <div class="field">
-          <label for="newMirrorUser">Mirror User (Copy Configuration From)</label>
-          <select id="newMirrorUser" required></select>
-        </div>
-
-        <div class="mirror-note">
-          Copies <strong>Access Token</strong>, <strong>Graph API Version</strong>, <strong>Default Language</strong>, <strong>Phone Number ID</strong>, <strong>WABA ID</strong>, <strong>Meta App ID</strong>, <strong>Message Balance</strong>, and <strong>Account Type</strong> securely on the server without exposing tokens.
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="newUsername">New Username</label>
-            <input id="newUsername" type="text" placeholder="e.g. sales_team" required />
-          </div>
-          <div class="field">
-            <label for="newPassword">New Password</label>
-            <div class="pw-wrap">
-              <input id="newPassword" type="password" placeholder="Enter password" autocomplete="new-password" required />
-              <button type="button" id="toggleNewPw" class="pw-toggle" aria-label="Show password">Show</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="newMessageBalance">Message Balance (copied, editable)</label>
-            <input id="newMessageBalance" type="number" min="0" step="1" value="0" required />
-          </div>
-          <div class="field">
-            <label for="newAccountType">Account Type (copied, editable)</label>
-            <select id="newAccountType">
-              <option value="user">user</option>
-              <option value="admin">admin</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="newAccountStatus">Account Status</label>
-          <select id="newAccountStatus">
-            <option value="enable">enable</option>
-            <option value="disable">disable</option>
-          </select>
-        </div>
-
-        <div class="modal-actions">
-          <button type="button" id="cancelNewUserBtn" class="btn btn-secondary">Cancel</button>
-          <button type="submit" id="createUserSubmitBtn" class="btn btn-primary">Create User</button>
-        </div>
-      </form>
+      <div class="kv-grid">
+        <div class="kv-row"><span>Status</span><span id="connStatusBadge" class="badge badge-neutral">Not checked</span></div>
+        <div class="kv-row"><span>WABA Name</span><strong id="connWabaName">—</strong></div>
+        <div class="kv-row"><span>Phone Number</span><strong id="connPhoneNumber">—</strong></div>
+        <div class="kv-row"><span>Quality</span><span id="connQualityBadge" class="badge badge-neutral">—</span></div>
+      </div>
+      <div id="connValidateResult" class="inline-alert inline-alert-error hidden"></div>
+      <div class="modal-actions"><button type="button" id="validateConnectionBtn" class="btn btn-primary">Validate Connection</button></div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <script>
     (() => {
-      // Deployed Google Apps Script Web App URL (hardcoded for GitHub Pages)
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycby-WMVVm9srtGkwiwQqMeDmoPXoK-Uic6-dZd0oI_c0aLWF8uokzp11GUJrQLJvrMeZ/exec";
-      const LAST_USER_KEY = "wacs_admin_last_user";
+      // Hardcoded Google Apps Script Web App URL (Method 2 Backend)
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyNwidYsIUhV7HTx2Gf-DtGQgOfbt88tTtp2lfRuBKIxpzs8LB9MtGY5kAsTe7Hvl4G/exec";
+      const SESSION_KEY = "wacs_pages_session_token";
+      const LAST_USER_KEY = "wacs_pages_last_user";
+      const EMOJIS = ["🎉","🔥","✨","💥","🛍️","🎁","📣","⚡","🏷️","✅","👉","📞","💬","⏰","🚀","💎","❤️","⭐"];
+      const PHONE_HINTS = [
+        ["phone_number",100],["phonenumber",98],["whatsapp_number",98],["whatsapp",92],
+        ["mobile_number",95],["contact_number",95],["phone",90],["mobile",88],
+        ["msisdn",96],["telephone",82],["cell",80],["tel",78],["number",72],["contact",65],
+      ];
+      const PHASE_ORDER = ["uploading_image","creating_template","awaiting_approval","sending"];
 
       const $ = (id) => document.getElementById(id);
-
       const state = {
-        webappUrl: "",
-        adminUsername: "",
-        adminPassword: "", // Held in memory ONLY for re-auth on save/reload; cleared on logout
-        originalUsers: [],
-        users: [],
-        revealedRows: new Set(),
-        saving: false,
-        loadingUsers: false,
-        loadingBilling: false,
-        billingCache: null,
-        billingCachedAt: 0,
+        sessionToken: "",
+        user: null,
+        messageBalance: 0,
+        mode: "new",
+        localImage: null,
+        csvHeaders: [],
+        csvRows: [],
+        csvCandidates: [],
+        csvFileName: "",
+        csvValidation: null,
+        contactsConfirmed: false,
+        confirmedPhones: [],
+        reportRows: [],
+        activeJob: null,
+        lastJob: null,
+        pollTimer: null,
+        loadingStatus: false,
       };
+
+      function escHtml(s) {
+        return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+      }
 
       let toastTimer = null;
       function showToast(msg, kind = "info") {
@@ -763,709 +817,699 @@
         toastTimer = setTimeout(() => el.classList.add("hidden"), 4500);
       }
 
-      function validateWebAppUrl(url) {
-        const cleaned = String(url || "").trim();
-        if (!cleaned) throw new Error("Google Apps Script Web App URL is required.");
-        let parsed;
-        try {
-          parsed = new URL(cleaned);
-        } catch (_) {
-          throw new Error("Enter a valid HTTPS Web App URL.");
-        }
-        if (parsed.protocol !== "https:") {
-          throw new Error("Web App URL must start with https://");
-        }
-        return cleaned;
-      }
-
-      /**
-       * Send POST with text/plain Content-Type to avoid CORS preflight OPTIONS,
-       * which Google Apps Script Web Apps do not support.
-       * Apps Script still parses the raw JSON via JSON.parse(e.postData.contents).
-       */
-      async function callAppsScript(url, payload) {
-        const resp = await fetch(url, {
+      async function gasCall(action, payload = {}, requireAuth = true) {
+        const body = { action, ...payload };
+        if (requireAuth && state.sessionToken) body.session_token = state.sessionToken;
+        const resp = await fetch(WEBAPP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(body),
           redirect: "follow",
         });
-        if (!resp.ok) {
-          throw new Error(`Server returned HTTP ${resp.status}.`);
+        if (!resp.ok) throw new Error(`Server returned HTTP ${resp.status}.`);
+        let res;
+        try { res = await resp.json(); } catch (_) {
+          throw new Error("Web App returned a non-JSON response. Confirm deployment access is 'Anyone'.");
         }
-        let data;
-        try {
-          data = await resp.json();
-        } catch (_) {
-          throw new Error("Apps Script returned a non-JSON response. Confirm deployment access is 'Anyone'.");
-        }
-        if (!data || typeof data !== "object") {
-          throw new Error("Unexpected response format from Apps Script.");
-        }
-        if (data.success !== true) {
-          throw new Error(data.message || "Request rejected.");
-        }
-        return data;
-      }
-
-      function cloneUsers(list) {
-        return list.map((u) => ({
-          original_username: String(u.original_username ?? u.username ?? ""),
-          username: String(u.username ?? ""),
-          password: String(u.password ?? ""),
-          account_type: u.account_type === "admin" ? "admin" : "user",
-          account_status: u.account_status === "disable" ? "disable" : "enable",
-          message_balance: Math.max(0, Math.floor(Number(u.message_balance) || 0)),
-        }));
-      }
-
-      function isRowDirty(idx) {
-        const a = state.users[idx];
-        const b = state.originalUsers[idx];
-        if (!a || !b) return false;
-        return (
-          a.username !== b.username ||
-          a.password !== b.password ||
-          a.account_type !== b.account_type ||
-          a.account_status !== b.account_status ||
-          Number(a.message_balance) !== Number(b.message_balance)
-        );
-      }
-
-      function getDirtyRows() {
-        const out = [];
-        for (let i = 0; i < state.users.length; i++) {
-          if (isRowDirty(i)) out.push(state.users[i]);
-        }
-        return out;
-      }
-
-      function updateMetricsAndSaveBar() {
-        const total = state.users.length;
-        const enabled = state.users.filter((u) => u.account_status === "enable").length;
-        const disabled = total - enabled;
-        const admins = state.users.filter((u) => u.account_type === "admin").length;
-        const balanceSum = state.users.reduce((acc, u) => acc + (Number(u.message_balance) || 0), 0);
-
-        $("mTotal").textContent = total.toLocaleString();
-        $("mEnabled").textContent = enabled.toLocaleString();
-        $("mDisabled").textContent = disabled.toLocaleString();
-        $("mAdmins").textContent = admins.toLocaleString();
-        $("mBalance").textContent = balanceSum.toLocaleString();
-
-        const dirtyCount = getDirtyRows().length;
-        $("topSaveBtn").disabled = dirtyCount === 0 || state.saving;
-        $("saveBtn").disabled = dirtyCount === 0 || state.saving;
-        $("unsavedBadge").textContent = `${dirtyCount} unsaved`;
-        $("unsavedBadge").classList.toggle("hidden", dirtyCount === 0);
-        $("saveBarText").textContent = dirtyCount === 1 ? "1 user row modified" : `${dirtyCount} user rows modified`;
-        $("saveBar").classList.toggle("hidden", dirtyCount === 0);
-      }
-
-      function renderTable() {
-        const q = $("searchInput").value.trim().toLowerCase();
-        const stFilter = $("statusFilter").value;
-        const typeFilter = $("typeFilter").value;
-        const tbody = $("usersTbody");
-        tbody.textContent = "";
-
-        let renderedCount = 0;
-        state.users.forEach((user, idx) => {
-          if (stFilter && user.account_status !== stFilter) return;
-          if (typeFilter && user.account_type !== typeFilter) return;
-          if (q && !user.username.toLowerCase().includes(q) && !user.original_username.toLowerCase().includes(q)) return;
-          renderedCount++;
-
-          const isSelf = user.original_username === state.adminUsername;
-          const tr = document.createElement("tr");
-          if (isRowDirty(idx)) tr.classList.add("dirty");
-          if (user.account_status === "disable") tr.classList.add("disabled-row");
-
-          // Username cell
-          const tdUser = document.createElement("td");
-          tdUser.className = "cell-user";
-          const inUser = document.createElement("input");
-          inUser.type = "text";
-          inUser.value = user.username;
-          inUser.setAttribute("aria-label", `Username for ${user.original_username}`);
-          inUser.addEventListener("input", () => {
-            state.users[idx].username = inUser.value;
-            tr.classList.toggle("dirty", isRowDirty(idx));
-            updateMetricsAndSaveBar();
-          });
-          tdUser.appendChild(inUser);
-          if (isSelf) {
-            const tag = document.createElement("div");
-            tag.className = "self-tag";
-            tag.textContent = "You (active admin)";
-            tdUser.appendChild(tag);
+        if (res && res.success !== true) {
+          if (res.data && res.data.unauthorized && requireAuth) {
+            clearSessionAndShowLogin(res.message || "Session expired. Please sign in again.");
           }
-
-          // Password cell (masked by default with per-row reveal)
-          const tdPw = document.createElement("td");
-          tdPw.className = "cell-pw";
-          const pwWrap = document.createElement("div");
-          pwWrap.className = "pw-wrap";
-          const inPw = document.createElement("input");
-          const revealed = state.revealedRows.has(user.original_username);
-          inPw.type = revealed ? "text" : "password";
-          inPw.value = user.password;
-          inPw.autocomplete = "new-password";
-          inPw.setAttribute("aria-label", `Password for ${user.original_username}`);
-          inPw.addEventListener("input", () => {
-            state.users[idx].password = inPw.value;
-            tr.classList.toggle("dirty", isRowDirty(idx));
-            updateMetricsAndSaveBar();
-          });
-          const btnReveal = document.createElement("button");
-          btnReveal.type = "button";
-          btnReveal.className = "pw-toggle";
-          btnReveal.textContent = revealed ? "Hide" : "Show";
-          btnReveal.addEventListener("click", () => {
-            if (state.revealedRows.has(user.original_username)) {
-              state.revealedRows.delete(user.original_username);
-              inPw.type = "password";
-              btnReveal.textContent = "Show";
-            } else {
-              state.revealedRows.add(user.original_username);
-              inPw.type = "text";
-              btnReveal.textContent = "Hide";
-            }
-          });
-          pwWrap.appendChild(inPw);
-          pwWrap.appendChild(btnReveal);
-          tdPw.appendChild(pwWrap);
-
-          // Account Type cell
-          const tdType = document.createElement("td");
-          tdType.className = "cell-type";
-          const selType = document.createElement("select");
-          selType.setAttribute("aria-label", `Account type for ${user.original_username}`);
-          ["user", "admin"].forEach((val) => {
-            const opt = document.createElement("option");
-            opt.value = val;
-            opt.textContent = val;
-            selType.appendChild(opt);
-          });
-          selType.value = user.account_type;
-          if (isSelf) selType.disabled = true;
-          selType.addEventListener("change", () => {
-            state.users[idx].account_type = selType.value;
-            tr.classList.toggle("dirty", isRowDirty(idx));
-            updateMetricsAndSaveBar();
-          });
-          tdType.appendChild(selType);
-
-          // Account Status cell
-          const tdStatus = document.createElement("td");
-          tdStatus.className = "cell-status";
-          const selStatus = document.createElement("select");
-          selStatus.setAttribute("aria-label", `Account status for ${user.original_username}`);
-          selStatus.className = user.account_status === "enable" ? "status-enable" : "status-disable";
-          [
-            { value: "enable", label: "enable" },
-            { value: "disable", label: "disable" },
-          ].forEach((item) => {
-            const opt = document.createElement("option");
-            opt.value = item.value;
-            opt.textContent = item.label;
-            selStatus.appendChild(opt);
-          });
-          selStatus.value = user.account_status;
-          if (isSelf) selStatus.disabled = true;
-          selStatus.addEventListener("change", () => {
-            state.users[idx].account_status = selStatus.value;
-            selStatus.className = selStatus.value === "enable" ? "status-enable" : "status-disable";
-            tr.classList.toggle("disabled-row", selStatus.value === "disable");
-            tr.classList.toggle("dirty", isRowDirty(idx));
-            updateMetricsAndSaveBar();
-          });
-          tdStatus.appendChild(selStatus);
-
-          // Message Balance cell
-          const tdBal = document.createElement("td");
-          tdBal.className = "cell-balance";
-          const balWrap = document.createElement("div");
-          balWrap.className = "balance-control";
-          const inBal = document.createElement("input");
-          inBal.type = "number";
-          inBal.min = "0";
-          inBal.step = "1";
-          inBal.value = String(user.message_balance);
-          inBal.setAttribute("aria-label", `Message balance for ${user.original_username}`);
-          inBal.addEventListener("input", () => {
-            const v = Math.max(0, Math.floor(Number(inBal.value) || 0));
-            state.users[idx].message_balance = v;
-            tr.classList.toggle("dirty", isRowDirty(idx));
-            updateMetricsAndSaveBar();
-          });
-          balWrap.appendChild(inBal);
-          [100, 500].forEach((delta) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "nudge-btn";
-            btn.textContent = `+${delta}`;
-            btn.title = `Add ${delta} messages`;
-            btn.addEventListener("click", () => {
-              const next = Math.max(0, (Number(state.users[idx].message_balance) || 0) + delta);
-              state.users[idx].message_balance = next;
-              inBal.value = String(next);
-              tr.classList.toggle("dirty", isRowDirty(idx));
-              updateMetricsAndSaveBar();
-            });
-            balWrap.appendChild(btn);
-          });
-          tdBal.appendChild(balWrap);
-
-          tr.appendChild(tdUser);
-          tr.appendChild(tdPw);
-          tr.appendChild(tdType);
-          tr.appendChild(tdStatus);
-          tr.appendChild(tdBal);
-          tbody.appendChild(tr);
-        });
-
-        if (renderedCount === 0) {
-          const tr = document.createElement("tr");
-          const td = document.createElement("td");
-          td.colSpan = 5;
-          td.className = "empty-cell";
-          td.textContent = "No matching users found.";
-          tr.appendChild(td);
-          tbody.appendChild(tr);
+          const err = new Error(res.message || "Request failed.");
+          err.data = res.data || {};
+          throw err;
         }
-
-        updateMetricsAndSaveBar();
+        return res;
       }
 
-      function showApp(adminUsername, users) {
-        state.adminUsername = adminUsername;
-        state.originalUsers = cloneUsers(users);
-        state.users = cloneUsers(users);
-        state.revealedRows.clear();
-        $("adminChip").textContent = `Admin: ${adminUsername}`;
-        $("loginView").classList.add("hidden");
-        $("appView").classList.remove("hidden");
-        $("tableError").classList.add("hidden");
-        renderTable();
+      function defaultTemplatePrefix(username) {
+        const clean = String(username || "campaign").toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "campaign";
+        const now = new Date();
+        return `${clean}_${now.getFullYear()}_${String(now.getMonth()+1).padStart(2,"0")}_${String(now.getDate()).padStart(2,"0")}_`;
       }
 
-      function formatMoneyObj(m) {
-        if (!m || m.amount === null || m.amount === undefined || m.amount === "") return "Not provided by Meta";
-        return `${m.currency ? m.currency + " " : ""}${m.amount}`;
-      }
-
-      function resetBillingUI(clearCache = false) {
-        $("billingError").classList.add("hidden");
-        $("billingEmpty").classList.add("hidden");
-        $("billingGrid").classList.add("hidden");
-        $("billingGrid").textContent = "";
-        if (clearCache) {
-          state.billingCache = null;
-          state.billingCachedAt = 0;
-        }
-      }
-
-      async function fetchBillingInfo(force = false) {
-        if (state.loadingBilling) return;
-        const now = Date.now();
-        // Serve client-side cached billing info for 60s to avoid redundant Web App requests
-        if (!force && state.billingCache && (now - state.billingCachedAt) < 60000) {
-          showToast("Showing cached billing info (refreshed within last 60s).", "info");
-          return;
-        }
-        resetBillingUI();
-        state.loadingBilling = true;
-        const btn = $("fetchBillingBtn");
-        btn.disabled = true;
-        btn.textContent = "Fetching…";
-        try {
-          const res = await callAppsScript(state.webappUrl, {
-            action: "admin_get_billing",
-            admin_username: state.adminUsername,
-            admin_password: state.adminPassword,
-            force: Boolean(force),
-          });
-          const data = res.data || {};
-          state.billingCache = data;
-          state.billingCachedAt = Date.now();
-          const lines = Array.isArray(data.credit_lines) ? data.credit_lines : [];
-          if (data.checked_at) {
-            $("billingMeta").textContent = `Last checked: ${data.checked_at.replace("T", " ").replace(/\.\d+Z$/, " UTC")}` +
-              (data.business_id ? ` • Business ID: ${data.business_id}` : "");
-          }
-          if (!lines.length) {
-            $("billingEmpty").textContent = res.message ||
-              "No extended credit lines returned for this Business ID. Standard card/prepaid WhatsApp accounts do not expose a cash balance via Cloud API.";
-            $("billingEmpty").classList.remove("hidden");
-            return;
-          }
-          const grid = $("billingGrid");
-          grid.textContent = "";
-          lines.forEach((line) => {
-            const box = document.createElement("div");
-            box.className = "credit-box";
-
-            const head = document.createElement("div");
-            head.className = "credit-box-head";
-            const entity = document.createElement("div");
-            entity.className = "credit-entity";
-            entity.textContent = line.legal_entity_name || "Credit Line";
-            head.appendChild(entity);
-            if (line.status) {
-              const badge = document.createElement("span");
-              const up = line.status.toUpperCase();
-              badge.className = `badge ${up === "ACTIVE" ? "badge-green" : "badge-amber"}`;
-              badge.textContent = line.status;
-              head.appendChild(badge);
-            }
-            box.appendChild(head);
-
-            [
-              ["Available / Balance", formatMoneyObj(line.balance), true],
-              ["Max Credit Limit", formatMoneyObj(line.max_balance), false],
-              ["Credit Type", line.credit_type || "—", false],
-              ["Credit Line ID", line.id || "—", false],
-            ].forEach(([label, val, isHighlight]) => {
-              const row = document.createElement("div");
-              row.className = "credit-kv";
-              const k = document.createElement("span");
-              k.textContent = label;
-              const v = document.createElement("strong");
-              if (isHighlight) v.className = "credit-balance-val";
-              v.textContent = val;
-              row.appendChild(k);
-              row.appendChild(v);
-              box.appendChild(row);
-            });
-
-            grid.appendChild(box);
-          });
-          grid.classList.remove("hidden");
-          showToast(res.message || "Billing info loaded.", "ok");
-        } catch (err) {
-          $("billingError").textContent = err.message;
-          $("billingError").classList.remove("hidden");
-          showToast(err.message, "err");
-        } finally {
-          state.loadingBilling = false;
-          btn.disabled = false;
-          btn.textContent = "Fetch Billing Info";
-        }
-      }
-
-      function logout() {
-        state.adminUsername = "";
-        state.adminPassword = "";
-        state.originalUsers = [];
-        state.users = [];
-        state.revealedRows.clear();
-        resetBillingUI(true);
-        closeNewUserModal();
-        $("appView").classList.add("hidden");
-        $("saveBar").classList.add("hidden");
+      function clearSessionAndShowLogin(errMsg = "") {
+        state.sessionToken = "";
+        state.user = null;
+        state.activeJob = null;
+        state.lastJob = null;
+        sessionStorage.removeItem(SESSION_KEY);
+        stopPolling();
+        $("connectionModal").classList.add("hidden");
+        $("appShell").classList.add("hidden");
         $("loginView").classList.remove("hidden");
         $("loginPassword").value = "";
-        $("loginError").classList.add("hidden");
-        showToast("Signed out.");
+        const eb = $("loginError");
+        if (errMsg) { eb.textContent = errMsg; eb.classList.remove("hidden"); } else eb.classList.add("hidden");
       }
 
-      // Login password visibility
-      $("toggleLoginPw").addEventListener("click", () => {
-        const inp = $("loginPassword");
-        const isPw = inp.type === "password";
-        inp.type = isPw ? "text" : "password";
-        $("toggleLoginPw").textContent = isPw ? "Hide" : "Show";
+      function updateBalanceUI(bal) {
+        const n = Number.isFinite(Number(bal)) && Number(bal) > 0 ? Math.floor(Number(bal)) : 0;
+        state.messageBalance = n;
+        $("balanceCount").textContent = n.toLocaleString();
+        $("balancePill").className = `balance-pill ${n <= 0 ? "balance-zero" : n <= 10 ? "balance-low" : "balance-ok"}`;
+        $("balanceZeroBanner").classList.toggle("hidden", n > 0);
+        if (state.csvValidation) renderCsvBalanceWarning(state.csvValidation.valid_phones.length);
+        updateLaunchSummary();
+      }
+
+      function enterApp(user, token, activeJob, lastJob) {
+        state.sessionToken = token;
+        state.user = user;
+        sessionStorage.setItem(SESSION_KEY, token);
+        localStorage.setItem(LAST_USER_KEY, user.username || "");
+        $("loginView").classList.add("hidden");
+        $("appShell").classList.remove("hidden");
+        $("currentUserName").textContent = user.username || "User";
+        $("templatePrefix").value = defaultTemplatePrefix(user.username);
+        if (user.default_language) {
+          $("language").value = user.default_language;
+          $("existingLanguage").value = user.default_language;
+        }
+        updateBalanceUI(user.message_balance ?? 0);
+        renderJobStatus(activeJob, lastJob);
+        if (activeJob) startPolling();
+      }
+
+      // ---- Login & Logout ----
+      $("togglePasswordBtn").addEventListener("click", () => {
+        const i = $("loginPassword");
+        const isPw = i.type === "password";
+        i.type = isPw ? "text" : "password";
+        $("togglePasswordBtn").textContent = isPw ? "Hide" : "Show";
       });
 
-      // Login submit
       $("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const errBox = $("loginError");
         errBox.classList.add("hidden");
-
-        let url;
-        try {
-          url = validateWebAppUrl(WEBAPP_URL);
-        } catch (err) {
-          errBox.textContent = err.message;
-          errBox.classList.remove("hidden");
-          return;
-        }
-
         const username = $("loginUsername").value.trim();
-        const password = $("loginPassword").value; // Preserve password whitespace
+        const password = $("loginPassword").value;
         if (!username || !password) {
-          errBox.textContent = "Admin username and password are required.";
+          errBox.textContent = "Username and password are required.";
           errBox.classList.remove("hidden");
           return;
         }
-
-        const btn = $("loginBtn");
-        btn.disabled = true;
-        btn.textContent = "Verifying…";
+        const btn = $("loginSubmitBtn");
+        btn.disabled = true; btn.textContent = "Signing in…";
         try {
-          const res = await callAppsScript(url, {
-            action: "admin_login",
-            username,
-            password,
-          });
-          if (!res.data || !Array.isArray(res.data.users)) {
-            throw new Error(
-              "The deployed Google Apps Script Web App did not return a user list. " +
-              "Make sure you pasted the latest Code.gs and deployed a NEW VERSION " +
-              "(Deploy -> Manage deployments -> Edit -> Version: New version -> Deploy)."
-            );
+          const res = await gasCall("login", { username, password }, false);
+          if (!res.data || !res.data.session_token) {
+            throw new Error("Deployed Code.gs is outdated. Paste the new Method 2 Code.gs and deploy a New version.");
           }
-          localStorage.setItem(LAST_USER_KEY, username);
-          state.webappUrl = url;
-          state.adminPassword = password;
-
-          // Inform browser Credential Management API so password managers reliably offer Save
           if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
-            try {
-              const cred = new PasswordCredential({ id: username, password, name: username });
-              navigator.credentials.store(cred).catch(() => {});
-            } catch (_) {
-              // Ignore if unsupported by browser
-            }
+            try { navigator.credentials.store(new PasswordCredential({ id: username, password, name: username })).catch(() => {}); } catch (_) {}
           }
-
-          showApp(res.data.admin_username || username, res.data.users);
-          showToast(`Signed in as admin '${state.adminUsername}'.`, "ok");
+          $("loginPassword").value = "";
+          enterApp(res.data.user, res.data.session_token, res.data.active_job, res.data.last_job);
+          showToast(`Signed in as ${res.data.user.username}.`, "ok");
         } catch (err) {
+          $("loginPassword").value = "";
           errBox.textContent = err.message;
           errBox.classList.remove("hidden");
         } finally {
-          btn.disabled = false;
-          btn.textContent = "Sign In as Admin";
+          btn.disabled = false; btn.textContent = "Sign In";
         }
       });
 
-      // Reload latest CSV (with in-flight guard to avoid duplicate calls)
-      async function reloadUsers() {
-        if (state.loadingUsers) return;
-        state.loadingUsers = true;
-        $("tableError").classList.add("hidden");
-        $("reloadBtn").disabled = true;
-        try {
-          const res = await callAppsScript(state.webappUrl, {
-            action: "admin_login",
-            username: state.adminUsername,
-            password: state.adminPassword,
-          });
-          if (!res.data || !Array.isArray(res.data.users)) {
-            throw new Error(
-              "Web App did not return a user list. Redeploy the latest Code.gs as a New version."
-            );
-          }
-          state.originalUsers = cloneUsers(res.data.users);
-          state.users = cloneUsers(res.data.users);
-          state.revealedRows.clear();
-          renderTable();
-          showToast("Reloaded latest CSV records.", "ok");
-        } catch (err) {
-          $("tableError").textContent = `Could not reload CSV: ${err.message}`;
-          $("tableError").classList.remove("hidden");
-          showToast(err.message, "err");
-        } finally {
-          state.loadingUsers = false;
-          $("reloadBtn").disabled = false;
-        }
-      }
+      $("logoutBtn").addEventListener("click", async () => {
+        try { await gasCall("logout", {}); } catch (_) {}
+        resetContacts(); clearLocalImage();
+        clearSessionAndShowLogin("");
+        showToast("Signed out.");
+      });
 
-      // Save modified rows back to Drive CSV
-      async function saveChanges() {
-        const dirty = getDirtyRows();
-        if (!dirty.length || state.saving) return;
-
-        // Client-side sanity validation
-        const errBox = $("tableError");
-        errBox.classList.add("hidden");
-        const seen = new Set();
-        for (const u of state.users) {
-          const uname = u.username.trim();
-          if (!uname || !u.password) {
-            errBox.textContent = "Username and password cannot be empty.";
-            errBox.classList.remove("hidden");
-            return;
-          }
-          if (seen.has(uname)) {
-            errBox.textContent = `Duplicate username is not allowed: ${uname}`;
-            errBox.classList.remove("hidden");
-            return;
-          }
-          seen.add(uname);
-        }
-
-        // Remember if admin edited their own password/username
-        const selfUpdate = dirty.find((u) => u.original_username === state.adminUsername);
-
-        state.saving = true;
-        $("saveBtn").textContent = "Saving…";
-        updateMetricsAndSaveBar();
-        try {
-          const res = await callAppsScript(state.webappUrl, {
-            action: "admin_update_users",
-            admin_username: state.adminUsername,
-            admin_password: state.adminPassword,
-            users: dirty.map((u) => ({
-              original_username: u.original_username,
-              username: u.username.trim(),
-              password: u.password,
-              account_type: u.account_type,
-              account_status: u.account_status,
-              message_balance: Math.max(0, Math.floor(Number(u.message_balance) || 0)),
-            })),
-          });
-          if (selfUpdate) {
-            state.adminPassword = selfUpdate.password;
-            state.adminUsername = res.data.admin_username || selfUpdate.username.trim();
-            $("adminChip").textContent = `Admin: ${state.adminUsername}`;
-          }
-          state.originalUsers = cloneUsers(res.data.users || []);
-          state.users = cloneUsers(res.data.users || []);
-          renderTable();
-          showToast(res.message || "Changes saved to CSV.", "ok");
-        } catch (err) {
-          errBox.textContent = `Save failed: ${err.message}`;
-          errBox.classList.remove("hidden");
-          showToast(err.message, "err");
-        } finally {
-          state.saving = false;
-          $("saveBtn").textContent = "Save to CSV";
-          updateMetricsAndSaveBar();
-        }
-      }
-
-      // ---- Create New User Modal (Mirror User) ----
-      function syncMirrorFields() {
-        const selectedName = $("newMirrorUser").value;
-        const mirror = state.originalUsers.find((u) => u.original_username === selectedName);
-        if (!mirror) return;
-        $("newMessageBalance").value = String(mirror.message_balance);
-        $("newAccountType").value = mirror.account_type;
-      }
-
-      function openNewUserModal() {
-        $("newUserError").classList.add("hidden");
-        $("newUsername").value = "";
-        $("newPassword").value = "";
-        $("newPassword").type = "password";
-        $("toggleNewPw").textContent = "Show";
-        $("newAccountStatus").value = "enable";
-
-        const sel = $("newMirrorUser");
-        sel.textContent = "";
-        state.originalUsers.forEach((u) => {
-          const opt = document.createElement("option");
-          opt.value = u.original_username;
-          opt.textContent = `${u.original_username} (${u.account_type} • bal: ${u.message_balance})`;
-          sel.appendChild(opt);
+      // ---- Tabs ----
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${btn.dataset.tab}`));
+          if (btn.dataset.tab === "reports") loadReports();
         });
-        syncMirrorFields();
-        $("newUserModal").classList.remove("hidden");
-        $("newUsername").focus();
-      }
-
-      function closeNewUserModal() {
-        $("newPassword").value = "";
-        $("newUserModal").classList.add("hidden");
-      }
-
-      $("openNewUserBtn").addEventListener("click", openNewUserModal);
-      $("closeNewUserBtn").addEventListener("click", closeNewUserModal);
-      $("cancelNewUserBtn").addEventListener("click", closeNewUserModal);
-      $("newUserModal").addEventListener("click", (e) => {
-        if (e.target === $("newUserModal")) closeNewUserModal();
-      });
-      $("newMirrorUser").addEventListener("change", syncMirrorFields);
-      $("toggleNewPw").addEventListener("click", () => {
-        const inp = $("newPassword");
-        const isPw = inp.type === "password";
-        inp.type = isPw ? "text" : "password";
-        $("toggleNewPw").textContent = isPw ? "Hide" : "Show";
       });
 
-      $("newUserForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const errBox = $("newUserError");
-        errBox.classList.add("hidden");
-
-        const mirrorUsername = $("newMirrorUser").value.trim();
-        const username = $("newUsername").value.trim();
-        const password = $("newPassword").value; // Preserve password whitespace
-        const messageBalance = Math.max(0, Math.floor(Number($("newMessageBalance").value) || 0));
-        const accountType = $("newAccountType").value;
-        const accountStatus = $("newAccountStatus").value;
-
-        if (!mirrorUsername || !username || !password) {
-          errBox.textContent = "Mirror user, new username, and password are required.";
-          errBox.classList.remove("hidden");
-          return;
-        }
-        if (state.users.some((u) => u.username.trim() === username)) {
-          errBox.textContent = `Username "${username}" already exists.`;
-          errBox.classList.remove("hidden");
-          return;
-        }
-
-        const btn = $("createUserSubmitBtn");
-        btn.disabled = true;
-        btn.textContent = "Creating…";
+      // ---- Validate Connection Modal ----
+      async function runValidation() {
+        const btn = $("validateConnectionBtn");
+        const box = $("connValidateResult");
+        btn.disabled = true; btn.textContent = "Checking…";
+        $("connStatusBadge").className = "badge badge-amber";
+        $("connStatusBadge").textContent = "Checking…";
+        box.classList.add("hidden");
         try {
-          const res = await callAppsScript(state.webappUrl, {
-            action: "admin_create_user",
-            admin_username: state.adminUsername,
-            admin_password: state.adminPassword,
-            mirror_username: mirrorUsername,
-            username,
-            password,
-            message_balance: messageBalance,
-            account_type: accountType,
-            account_status: accountStatus,
-          });
-          if (!res.data || !Array.isArray(res.data.users)) {
-            throw new Error("Web App did not return updated user list. Redeploy the latest Code.gs as a New version.");
-          }
-          state.originalUsers = cloneUsers(res.data.users);
-          state.users = cloneUsers(res.data.users);
-          renderTable();
-          closeNewUserModal();
-          showToast(res.message || `Created user "${username}".`, "ok");
+          const res = await gasCall("validate_connection", {});
+          const d = res.data || {};
+          $("connStatusBadge").className = "badge badge-green";
+          $("connStatusBadge").textContent = d.status || "Connected";
+          $("connWabaName").textContent = d.waba_name || "—";
+          $("connPhoneNumber").textContent = d.phone_number || "—";
+          const q = String(d.quality_rating || "UNKNOWN").toUpperCase();
+          $("connQualityBadge").className = `badge ${q === "GREEN" ? "badge-green" : q === "YELLOW" ? "badge-amber" : q === "RED" ? "badge-red" : "badge-neutral"}`;
+          $("connQualityBadge").textContent = q;
+          if (d.phone_warning) { box.textContent = d.phone_warning; box.classList.remove("hidden"); }
+          showToast("Connection verified!", "ok");
         } catch (err) {
-          errBox.textContent = err.message;
-          errBox.classList.remove("hidden");
-          showToast(err.message, "err");
+          $("connStatusBadge").className = "badge badge-red";
+          $("connStatusBadge").textContent = "Disconnected";
+          $("connWabaName").textContent = "—"; $("connPhoneNumber").textContent = "—";
+          $("connQualityBadge").className = "badge badge-neutral"; $("connQualityBadge").textContent = "—";
+          box.textContent = err.message; box.classList.remove("hidden");
         } finally {
+          btn.disabled = false; btn.textContent = "Validate Connection";
+        }
+      }
+      $("openConnectionBtn").addEventListener("click", () => { $("connectionModal").classList.remove("hidden"); runValidation(); });
+      $("closeConnectionBtn").addEventListener("click", () => $("connectionModal").classList.add("hidden"));
+      $("connectionModal").addEventListener("click", (e) => { if (e.target === $("connectionModal")) $("connectionModal").classList.add("hidden"); });
+      $("validateConnectionBtn").addEventListener("click", runValidation);
+
+      // ---- WhatsApp Formatting & Preview ----
+      function renderInlineWA(esc) {
+        const toks = [];
+        let out = esc.replace(/`([^`\n]+)`/g, (_, x) => { toks.push(`<span class="wa-mono">${x}</span>`); return `\u0000C${toks.length-1}\u0000`; });
+        out = out.replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>")
+                 .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,!?;:)])/g, "$1<em>$2</em>")
+                 .replace(/~([^~\n]+)~/g, "<del>$1</del>");
+        return out.replace(/\u0000C(\d+)\u0000/g, (_, i) => toks[Number(i)]);
+      }
+      function renderWA(raw) {
+        if (!raw || !raw.trim()) return '<span class="muted">Your formatted promotion message will appear here…</span>';
+        const blocks = [];
+        const work = raw.replace(/```([\s\S]*?)```/g, (_, c) => { blocks.push(`<div class="wa-codeblock">${escHtml(c.replace(/^\n|\n$/g,""))}</div>`); return `\u0000B${blocks.length-1}\u0000`; });
+        return work.split("\n").map((line) => {
+          const bm = line.trim().match(/^\u0000B(\d+)\u0000$/);
+          if (bm) return blocks[Number(bm[1])];
+          if (!line) return "<br>";
+          const e = escHtml(line);
+          if (/^&gt;\s?/.test(e)) return `<div class="wa-quote">${renderInlineWA(e.replace(/^&gt;\s?/, ""))}</div>`;
+          if (/^[-*]\s+/.test(line)) return `<div class="wa-list-item">• ${renderInlineWA(escHtml(line.replace(/^[-*]\s+/, "")))}</div>`;
+          const nm = line.match(/^(\d+\.)\s+(.*)$/);
+          if (nm) return `<div class="wa-list-item">${escHtml(nm[1])} ${renderInlineWA(escHtml(nm[2]))}</div>`;
+          return `<div>${renderInlineWA(e).replace(/\u0000B(\d+)\u0000/g, (_, i) => blocks[Number(i)])}</div>`;
+        }).join("");
+      }
+      function updatePreview() {
+        const img = $("previewImage"), ph = $("previewImagePlaceholder");
+        if (state.localImage) { img.src = state.localImage.dataUrl; img.classList.remove("hidden"); ph.classList.add("hidden"); }
+        else { img.removeAttribute("src"); img.classList.add("hidden"); ph.classList.remove("hidden"); }
+        const msg = $("messageText").value;
+        $("previewBody").innerHTML = state.mode === "existing"
+          ? `<span class="muted">Existing template: <code>${escHtml($("existingTemplateName").value || "not selected")}</code></span>`
+          : renderWA(msg);
+        $("charCounter").textContent = `${msg.length} / 1024`;
+        $("charCounter").classList.toggle("warn", msg.length > 1000);
+        $("placeholderWarn").classList.toggle("hidden", !/\{\{|\}\}/.test(msg));
+        $("previewCallText").textContent = $("callButtonText").value.trim() || "Call";
+        $("previewWebsiteText").textContent = $("websiteButtonText").value.trim() || "Menu";
+        $("previewButtons").classList.toggle("hidden", state.mode === "existing");
+        updateLaunchSummary();
+      }
+      function applyFormat(kind) {
+        const ta = $("messageText"), s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, sel = v.slice(s, e);
+        const wrap = (p, sx, ph) => { const inn = sel || ph; ta.value = v.slice(0,s)+p+inn+sx+v.slice(e); ta.focus(); ta.setSelectionRange(s+p.length, s+p.length+inn.length); };
+        const pLines = (fn) => {
+          const ls = v.lastIndexOf("\n", Math.max(0, s-1))+1, leIdx = v.indexOf("\n", e), le = leIdx===-1?v.length:leIdx;
+          const out = (v.slice(ls,le)||"Item").split("\n").map(fn).join("\n");
+          ta.value = v.slice(0,ls)+out+v.slice(le); ta.focus(); ta.setSelectionRange(ls, ls+out.length);
+        };
+        if (kind==="bold") wrap("*","*","bold text");
+        else if (kind==="italic") wrap("_","_","italic text");
+        else if (kind==="strike") wrap("~","~","strikethrough");
+        else if (kind==="mono") wrap("`","`","code");
+        else if (kind==="codeblock") wrap("```\n","\n```","code block");
+        else if (kind==="bullet") pLines(l=>`- ${l.replace(/^([-*]|\d+\.)\s+/,"")}`);
+        else if (kind==="number") pLines((l,i)=>`${i+1}. ${l.replace(/^([-*]|\d+\.)\s+/,"")}`);
+        else if (kind==="quote") pLines(l=>`> ${l.replace(/^>\s?/,"")}`);
+        updatePreview();
+      }
+      document.querySelectorAll(".tool-btn[data-format]").forEach(b=>b.addEventListener("click",()=>applyFormat(b.dataset.format)));
+      $("messageText").addEventListener("keydown",(e)=>{
+        if ((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="b"){e.preventDefault();applyFormat("bold");}
+        else if ((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="i"){e.preventDefault();applyFormat("italic");}
+      });
+      const ep = $("emojiPopover");
+      EMOJIS.forEach(em=>{ const b=document.createElement("button"); b.type="button"; b.className="emoji-item"; b.textContent=em; b.onclick=()=>{const t=$("messageText"),s=t.selectionStart;t.value=t.value.slice(0,s)+em+t.value.slice(t.selectionEnd);t.focus();t.setSelectionRange(s+em.length,s+em.length);ep.classList.add("hidden");updatePreview();}; ep.appendChild(b); });
+      $("emojiToggleBtn").addEventListener("click",(e)=>{e.stopPropagation();ep.classList.toggle("hidden");});
+      document.addEventListener("click",()=>ep.classList.add("hidden"));
+      ["messageText","callButtonText","websiteButtonText","existingTemplateName"].forEach(id=>$(id).addEventListener("input",updatePreview));
+      document.querySelectorAll(".seg-btn[data-mode]").forEach(btn=>btn.addEventListener("click",()=>{
+        state.mode=btn.dataset.mode;
+        document.querySelectorAll(".seg-btn[data-mode]").forEach(b=>b.classList.toggle("active",b===btn));
+        $("newTemplateCard").classList.toggle("hidden",state.mode==="existing");
+        $("existingTemplateFields").classList.toggle("hidden",state.mode!=="existing");
+        updatePreview();
+      }));
+
+      // ---- Load Existing Templates ----
+      $("loadTemplatesBtn").addEventListener("click", async () => {
+        $("loadTemplatesBtn").disabled = true;
+        try {
+          const res = await gasCall("list_templates", {});
+          const picker = $("templatePicker");
+          picker.innerHTML = '<option value="">Select a template...</option>';
+          (res.data.templates || []).forEach(t => {
+            const o = document.createElement("option");
+            o.value = t.name; o.dataset.lang = t.language;
+            o.textContent = `${t.name} (${t.status} • ${t.language})`;
+            picker.appendChild(o);
+          });
+          picker.classList.remove("hidden");
+          picker.onchange = () => {
+            const opt = picker.options[picker.selectedIndex];
+            if (opt && opt.value) { $("existingTemplateName").value = opt.value; if (opt.dataset.lang) $("existingLanguage").value = opt.dataset.lang; updatePreview(); }
+          };
+          showToast(`Loaded ${(res.data.templates||[]).length} templates.`, "ok");
+        } catch (err) { showToast(err.message, "err"); }
+        finally { $("loadTemplatesBtn").disabled = false; }
+      });
+
+      // ---- Local Image Upload ----
+      function clearLocalImage() {
+        state.localImage = null;
+        $("imageFileInput").value = "";
+        $("imageDropzone").classList.remove("hidden");
+        $("localImageCard").classList.add("hidden");
+        $("localImageThumb").removeAttribute("src");
+        updatePreview();
+      }
+      function handleImgFile(file) {
+        if (!file) return;
+        const nl = (file.name || "").toLowerCase();
+        if (!["image/jpeg","image/png"].includes(file.type) && !/\.(jpe?g|png)$/.test(nl)) { showToast("Select a JPEG or PNG image.", "err"); return; }
+        if (!file.size || file.size > 5*1024*1024) { showToast("Image must be non-empty and ≤ 5 MiB.", "err"); return; }
+        const r = new FileReader();
+        r.onload = () => {
+          const dataUrl = String(r.result || "");
+          state.localImage = { filename: file.name, contentType: file.type || (nl.endsWith(".png")?"image/png":"image/jpeg"), size: file.size, dataUrl, base64: dataUrl.split(",")[1] || "" };
+          $("localImageThumb").src = dataUrl;
+          $("localImageName").textContent = file.name;
+          $("localImageMeta").textContent = `${state.localImage.contentType} • ${(file.size/1024).toFixed(1)} KB`;
+          $("imageDropzone").classList.add("hidden");
+          $("localImageCard").classList.remove("hidden");
+          updatePreview();
+        };
+        r.readAsDataURL(file);
+      }
+      $("imageFileInput").addEventListener("change",(e)=>handleImgFile(e.target.files[0]));
+      $("clearLocalImageBtn").addEventListener("click", clearLocalImage);
+      const idz = $("imageDropzone");
+      idz.addEventListener("dragover",(e)=>{e.preventDefault();idz.classList.add("dragover");});
+      idz.addEventListener("dragleave",()=>idz.classList.remove("dragover"));
+      idz.addEventListener("drop",(e)=>{e.preventDefault();idz.classList.remove("dragover");handleImgFile(e.dataTransfer.files[0]);});
+
+      // ---- Client-Side RFC-4180 CSV Parser, Auto-Detector & Deduplicator ----
+      function parseCsv(text) {
+        const rows = []; let row = [], cell = "", inQ = false;
+        const s = text.replace(/^\uFEFF/, "");
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i], nx = s[i+1];
+          if (inQ) {
+            if (ch === '"' && nx === '"') { cell += '"'; i++; }
+            else if (ch === '"') inQ = false;
+            else cell += ch;
+          } else {
+            if (ch === '"') inQ = true;
+            else if (ch === ',') { row.push(cell); cell = ""; }
+            else if (ch === '\r' && nx === '\n') { row.push(cell); rows.push(row); row = []; cell = ""; i++; }
+            else if (ch === '\n' || ch === '\r') { row.push(cell); rows.push(row); row = []; cell = ""; }
+            else cell += ch;
+          }
+        }
+        if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+        if (!rows.length) throw new Error("CSV file is empty.");
+        const headers = rows[0].map(h => String(h || "").trim()).filter(Boolean);
+        if (!headers.length) throw new Error("CSV must have column headers.");
+        const records = rows.slice(1).filter(r => r.some(v => String(v||"").trim() !== "")).map(r => {
+          const o = {}; headers.forEach((h, i) => { o[h] = String(r[i] ?? ""); }); return o;
+        });
+        if (!records.length) throw new Error("CSV contains headers but no contact rows.");
+        return { headers, records };
+      }
+      function normPhone(raw) {
+        const t = String(raw || "").trim();
+        if (!t) return { digits: "", err: "empty" };
+        if (/^[+-]?\d+(?:\.\d+)?[eE][+-]?\d+$/.test(t)) return { digits: "", err: "scientific_notation (format as text)" };
+        const d = t.replace(/[\s()+.\-]/g, "");
+        if (!/^\d+$/.test(d)) return { digits: "", err: "contains non-digit characters" };
+        if (d.length < 7 || d.length > 15) return { digits: "", err: `invalid length (${d.length})` };
+        return { digits: d, err: "" };
+      }
+      function detectPhoneCols(headers, records) {
+        const sample = records.slice(0, 50);
+        return headers.map((col, idx) => {
+          const n = col.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+          let hs = 0, hintMatched = "";
+          for (const [h, w] of PHONE_HINTS) {
+            if (n === h) { if (w > hs) { hs = w; hintMatched = h; } }
+            else if (n.includes(h) && w - 12 > hs) { hs = w - 12; hintMatched = h; }
+          }
+          let ne = 0, ok = 0, sci = 0;
+          sample.forEach(r => {
+            const v = String(r[col] || "").trim(); if (!v) return; ne++;
+            if (/^[+-]?\d+(?:\.\d+)?[eE][+-]?\d+$/.test(v)) sci++;
+            if (!normPhone(v).err) ok++;
+          });
+          const vs = ne ? Math.round((ok/ne)*60) : 0;
+          const score = hs + vs + (sci && !ok && hs ? 20 : 0);
+          return {
+            column: col, idx, score,
+            confidence: score >= 120 ? "high" : score >= 70 ? "medium" : "low",
+            reason: [hintMatched ? `header matches '${hintMatched}'` : "", ne ? `${ok}/${ne} valid sample phone(s)` : "", sci ? `${sci} scientific-notation value(s)` : ""].filter(Boolean).join("; ") || "no strong signal",
+          };
+        }).sort((a,b) => b.score - a.score || a.idx - b.idx);
+      }
+      function renderCsvBalanceWarning(validCount) {
+        const el = $("csvBalanceWarning");
+        if (validCount > state.messageBalance) {
+          el.textContent = `Last known balance is ${state.messageBalance}, but CSV has ${validCount} valid number(s). Submitting will verify the live CSV balance on the server.`;
+          el.classList.remove("hidden");
+        } else el.classList.add("hidden");
+      }
+      function resetContacts() {
+        state.csvHeaders = []; state.csvRows = []; state.csvCandidates = []; state.csvValidation = null;
+        state.contactsConfirmed = false; state.confirmedPhones = [];
+        $("csvFileInput").value = ""; $("csvConfirmPanel").classList.add("hidden");
+        $("csvBalanceWarning").classList.add("hidden");
+        $("contactsConfirmedBadge").className = "badge badge-neutral"; $("contactsConfirmedBadge").textContent = "Not uploaded";
+        updateLaunchSummary();
+      }
+      function validateContacts() {
+        if (!state.csvRows.length) return;
+        const col = $("phoneColumnSelect").value;
+        const dedupe = $("dedupeToggle").checked;
+        const seen = new Set(), valid = [], dups = [], bad = [];
+        state.csvRows.forEach((r, i) => {
+          const raw = String(r[col] || "").trim(); if (!raw) return;
+          const { digits, err } = normPhone(raw);
+          if (err) { bad.push({ row: i+2, raw, err }); return; }
+          if (seen.has(digits)) { dups.push({ row: i+2, digits }); if (dedupe) return; } else seen.add(digits);
+          valid.push(digits);
+        });
+        state.csvValidation = { valid_phones: valid, dups, bad };
+        state.contactsConfirmed = false; state.confirmedPhones = [];
+        $("contactsConfirmedBadge").className = "badge badge-amber"; $("contactsConfirmedBadge").textContent = "Needs confirmation";
+        const cand = state.csvCandidates.find(c => c.column === col);
+        if (cand) {
+          $("detectConfidence").className = `badge ${cand.confidence==="high"?"badge-green":cand.confidence==="medium"?"badge-amber":"badge-neutral"}`;
+          $("detectConfidence").textContent = `${cand.confidence} confidence`;
+          $("detectReason").textContent = cand.reason;
+        }
+        const tbl = $("csvPreviewTable");
+        tbl.innerHTML = `<thead><tr>${state.csvHeaders.map(h=>`<th class="${h===col?"col-selected":""}">${escHtml(h)}${h===col?" ✓":""}</th>`).join("")}</tr></thead>` +
+          `<tbody>${state.csvRows.slice(0,5).map(r=>`<tr>${state.csvHeaders.map(h=>`<td class="${h===col?"col-selected":""}">${escHtml(r[h]||"")}</td>`).join("")}</tr>`).join("")}</tbody>`;
+        $("csvValidationStats").innerHTML = `
+          <div class="stat-chip"><span>Total rows</span><strong>${state.csvRows.length}</strong></div>
+          <div class="stat-chip"><span>Will send</span><strong class="${valid.length>state.messageBalance?"text-red":"text-green"}">${valid.length}</strong></div>
+          <div class="stat-chip"><span>Duplicates ${dedupe?"removed":"found"}</span><strong class="text-blue">${dups.length}</strong></div>
+          <div class="stat-chip"><span>Invalid skipped</span><strong class="${bad.length?"text-red":""}">${bad.length}</strong></div>`;
+        renderCsvBalanceWarning(valid.length);
+        const lines = [...bad.map(x=>`<div class="issue-line"><strong class="text-red">Invalid</strong> row ${x.row}: <code>${escHtml(x.raw)}</code> — ${escHtml(x.err)}</div>`), ...(dedupe?dups.map(d=>`<div class="issue-line"><strong class="text-blue">Duplicate</strong> row ${d.row}: <code>${escHtml(d.digits)}</code></div>`):[])];
+        $("csvIssuesWrap").classList.toggle("hidden", !lines.length);
+        $("csvIssuesList").innerHTML = lines.slice(0, 60).join("");
+        $("confirmContactsBtn").disabled = valid.length === 0;
+        $("downloadCleanCsvBtn").disabled = valid.length === 0;
+        updateLaunchSummary();
+      }
+      async function handleCsvFile(file) {
+        if (!file) return;
+        try {
+          const { headers, records } = parseCsv(await file.text());
+          state.csvHeaders = headers; state.csvRows = records; state.csvFileName = file.name;
+          state.csvCandidates = detectPhoneCols(headers, records);
+          $("csvFileName").textContent = file.name;
+          $("csvRowSummary").textContent = `• ${records.length} row(s), ${headers.length} column(s)`;
+          const sel = $("phoneColumnSelect");
+          sel.innerHTML = state.csvCandidates.map((c, i) => `<option value="${escHtml(c.column)}">${escHtml(c.column)}${i===0?" (suggested)":""}</option>`).join("");
+          sel.value = state.csvCandidates[0].column;
+          $("csvConfirmPanel").classList.remove("hidden");
+          validateContacts();
+          showToast(`Detected '${sel.value}'. Please confirm.`, "ok");
+        } catch (err) { showToast(err.message, "err"); }
+      }
+      $("csvFileInput").addEventListener("change",(e)=>handleCsvFile(e.target.files[0]));
+      const cdz = $("csvDropzone");
+      cdz.addEventListener("dragover",(e)=>{e.preventDefault();cdz.classList.add("dragover");});
+      cdz.addEventListener("dragleave",()=>cdz.classList.remove("dragover"));
+      cdz.addEventListener("drop",(e)=>{e.preventDefault();cdz.classList.remove("dragover");handleCsvFile(e.dataTransfer.files[0]);});
+      $("phoneColumnSelect").addEventListener("change", validateContacts);
+      $("dedupeToggle").addEventListener("change", validateContacts);
+      $("csvClearBtn").addEventListener("click", resetContacts);
+      $("toggleIssuesBtn").addEventListener("click",()=>{const h=$("csvIssuesList").classList.toggle("hidden");$("toggleIssuesBtn").textContent=h?"Show skipped / duplicate details":"Hide skipped / duplicate details";});
+      $("confirmContactsBtn").addEventListener("click",()=>{
+        if (!state.csvValidation || !state.csvValidation.valid_phones.length) return;
+        state.contactsConfirmed = true; state.confirmedPhones = [...state.csvValidation.valid_phones];
+        $("contactsConfirmedBadge").className = "badge badge-green";
+        $("contactsConfirmedBadge").textContent = `Confirmed (${state.confirmedPhones.length})`;
+        updateLaunchSummary();
+        showToast(`Confirmed ${state.confirmedPhones.length} number(s).`, "ok");
+      });
+      $("downloadCleanCsvBtn").addEventListener("click",()=>{
+        if (!state.csvValidation) return;
+        const blob = new Blob(["phone\n" + state.csvValidation.valid_phones.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "contacts_cleaned.csv"; a.click(); URL.revokeObjectURL(a.href);
+      });
+
+      function updateLaunchSummary() {
+        const el = $("launchSummary"), errEl = $("launchBalanceError");
+        if (state.contactsConfirmed) {
+          if (state.confirmedPhones.length > state.messageBalance) {
+            el.textContent = `${state.confirmedPhones.length} contacts vs last known balance ${state.messageBalance}. Submit checks live CSV.`;
+            errEl.textContent = `Warning: last known balance is ${state.messageBalance}, but ${state.confirmedPhones.length} selected. Submit will verify live balance in the CSV.`;
+            errEl.classList.remove("hidden");
+          } else {
+            el.textContent = `Ready to submit ${state.confirmedPhones.length} contact(s) (CSV balance verified & deducted immediately).`;
+            errEl.classList.add("hidden");
+          }
+        } else {
+          el.textContent = `Upload & confirm contacts CSV (last known balance: ${state.messageBalance}).`;
+          errEl.classList.add("hidden");
+        }
+      }
+
+      // ---- Background Campaign Lifecycle & Polling ----
+      function renderJobStatus(activeJob, lastJob) {
+        state.activeJob = activeJob || null;
+        state.lastJob = lastJob || null;
+        const job = activeJob || lastJob;
+        const running = Boolean(activeJob);
+
+        $("startCampaignBtn").disabled = running;
+        $("checkNowBtn").disabled = !running || activeJob.phase !== "awaiting_approval";
+        $("cancelCampaignBtn").disabled = !running;
+
+        const pill = $("headerStatusPill"), pillTxt = $("headerStatusText");
+        if (!job) {
+          pill.className = "status-pill status-idle"; pillTxt.textContent = "Idle";
+          $("approvalBadge").className = "badge badge-neutral"; $("approvalBadge").textContent = "Idle";
+          return;
+        }
+        const ph = job.phase || "idle";
+        const ap = job.approval_status || "—";
+        if (running) {
+          pill.className = "status-pill status-active";
+          pillTxt.textContent = ph === "awaiting_approval" ? `Approval: ${ap}` : ph.replace("_", " ");
+        } else if (ph === "completed") {
+          pill.className = "status-pill status-ok"; pillTxt.textContent = "Completed";
+        } else if (ph === "rejected" || ph === "error") {
+          pill.className = "status-pill status-error"; pillTxt.textContent = ph;
+        } else {
+          pill.className = "status-pill status-idle"; pillTxt.textContent = ph;
+        }
+
+        const ab = $("approvalBadge");
+        ab.className = `badge ${ap==="APPROVED"?"badge-green":["REJECTED","PAUSED","DISABLED","NOT_FOUND"].includes(ap)?"badge-red":["PENDING","CHECKING"].includes(ap)?"badge-amber":"badge-neutral"}`;
+        ab.textContent = ap;
+
+        const idx = PHASE_ORDER.indexOf(ph);
+        document.querySelectorAll("#phaseStepper .step").forEach((s, i) => {
+          s.className = "step";
+          if (ph === "completed") s.classList.add("done");
+          else if (ph === "rejected" || ph === "error") { if (i < Math.max(idx, 2)) s.classList.add("done"); else if (i === Math.max(idx, 2)) s.classList.add("error"); }
+          else if (idx !== -1) { if (i < idx) s.classList.add("done"); else if (i === idx) s.classList.add("active"); }
+        });
+
+        $("trackTemplateName").textContent = job.template_name || "—";
+        $("trackChecks").textContent = String(job.checks_done || 0);
+        $("trackLastTick").textContent = job.updated_at ? `• updated ${job.updated_at.slice(11, 19)} UTC` : "";
+        $("trackRefundRow").classList.toggle("hidden", !(job.refund_count > 0));
+        $("trackRefundCount").textContent = String(job.refund_count || 0);
+
+        const proc = (job.sent_count || 0) + (job.failed_count || 0), tot = job.total_count || 0;
+        $("progressFill").style.width = `${tot ? Math.min(100, Math.round((proc/tot)*100)) : 0}%`;
+        $("progressCounts").textContent = `${proc} / ${tot} processed`;
+        $("progressDetail").textContent = `${job.sent_count || 0} accepted • ${job.failed_count || 0} failed`;
+
+        const eb = $("trackerError");
+        if (job.error) { eb.textContent = job.error; eb.classList.remove("hidden"); } else eb.classList.add("hidden");
+
+        if (job.logs && job.logs.length) {
+          const lb = $("activityLog");
+          lb.innerHTML = job.logs.map(l => `<div class="log-line ${escHtml(l.level)}"><span class="log-time">${escHtml((l.time||"").slice(11,19))}</span>${escHtml(l.message)}</div>`).join("");
+          lb.scrollTop = lb.scrollHeight;
+        }
+
+        if (!running) stopPolling();
+      }
+
+      async function refreshStatus() {
+        if (!state.sessionToken || state.loadingStatus) return;
+        state.loadingStatus = true;
+        try {
+          const res = await gasCall("get_campaign_status", {});
+          updateBalanceUI(res.data.message_balance);
+          renderJobStatus(res.data.active_job, res.data.last_job);
+        } catch (_) {}
+        finally { state.loadingStatus = false; }
+      }
+      function startPolling() {
+        if (state.pollTimer) return;
+        // Poll every 30s only while tab is visible (conserves Apps Script quota)
+        state.pollTimer = setInterval(() => {
+          if (document.visibilityState === "visible") refreshStatus();
+        }, 30000);
+      }
+      function stopPolling() {
+        if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+      }
+
+      $("startCampaignBtn").addEventListener("click", async () => {
+        if (!state.contactsConfirmed || !state.confirmedPhones.length) { showToast("Confirm your contacts CSV first.", "err"); return; }
+        if (!state.localImage) { showToast("Upload a local JPEG/PNG image first.", "err"); return; }
+        if (!$("optInCheck").checked) { showToast("Confirm recipient opt-in consent.", "err"); return; }
+
+        const payload = {
+          mode: state.mode,
+          image_base64: state.localImage.base64,
+          image_filename: state.localImage.filename,
+          phones: state.confirmedPhones,
+          confirm_opt_in: true,
+        };
+        if (state.mode === "existing") {
+          payload.template_name = $("existingTemplateName").value.trim();
+          payload.language = $("existingLanguage").value.trim() || "en_US";
+        } else {
+          payload.message_text = $("messageText").value.trim();
+          payload.call_button_text = $("callButtonText").value.trim() || "Call";
+          payload.call_phone = $("callPhone").value.trim() || "+919633880969";
+          payload.website_button_text = $("websiteButtonText").value.trim() || "Menu";
+          payload.website_url = $("websiteUrl").value.trim();
+          payload.template_prefix = $("templatePrefix").value.trim() || defaultTemplatePrefix(state.user?.username);
+          payload.language = $("language").value.trim() || "en_US";
+        }
+
+        const btn = $("startCampaignBtn");
+        btn.disabled = true; btn.textContent = "Submitting…";
+        $("launchBalanceError").classList.add("hidden");
+        try {
+          const res = await gasCall("start_campaign", payload);
+          updateBalanceUI(res.data.message_balance);
+          renderJobStatus(res.data.active_job, state.lastJob);
+          startPolling();
+          showToast("Campaign queued! Safe to close this tab.", "ok");
+        } catch (err) {
+          if (err.data && err.data.current_balance !== undefined) updateBalanceUI(err.data.current_balance);
+          $("launchBalanceError").textContent = err.message;
+          $("launchBalanceError").classList.remove("hidden");
+          showToast(err.message, "err");
           btn.disabled = false;
-          btn.textContent = "Create User";
+        } finally {
+          btn.textContent = "Submit & Auto-Send";
         }
       });
 
-      $("fetchBillingBtn").addEventListener("click", () => fetchBillingInfo(false));
-      $("reloadBtn").addEventListener("click", reloadUsers);
-      $("topSaveBtn").addEventListener("click", saveChanges);
-      $("saveBtn").addEventListener("click", saveChanges);
-      $("discardBtn").addEventListener("click", () => {
-        state.users = cloneUsers(state.originalUsers);
-        renderTable();
-        showToast("Discarded unsaved changes.");
+      $("refreshStatusBtn").addEventListener("click", refreshStatus);
+      $("checkNowBtn").addEventListener("click", async () => {
+        $("checkNowBtn").disabled = true;
+        try {
+          const res = await gasCall("check_approval_now", {});
+          updateBalanceUI(res.data.message_balance);
+          renderJobStatus(res.data.active_job, res.data.last_job);
+          showToast("Checked Meta approval status.", "ok");
+        } catch (err) { showToast(err.message, "err"); }
+        finally { if (state.activeJob && state.activeJob.phase === "awaiting_approval") $("checkNowBtn").disabled = false; }
       });
-      $("logoutBtn").addEventListener("click", () => {
-        if (getDirtyRows().length && !confirm("You have unsaved changes. Sign out anyway?")) return;
-        logout();
+      $("cancelCampaignBtn").addEventListener("click", async () => {
+        if (!confirm("Cancel the active campaign and refund unsent messages?")) return;
+        $("cancelCampaignBtn").disabled = true;
+        try {
+          const res = await gasCall("cancel_campaign", {});
+          updateBalanceUI(res.data.message_balance);
+          renderJobStatus(res.data.active_job, res.data.last_job);
+          showToast("Campaign cancelled & unsent messages refunded.", "ok");
+        } catch (err) { showToast(err.message, "err"); }
       });
 
-      ["searchInput", "statusFilter", "typeFilter"].forEach((id) => {
-        $(id).addEventListener("input", renderTable);
-        $(id).addEventListener("change", renderTable);
+      // ---- Delivery Reports ----
+      function getFilteredReportRows() {
+        const q = $("reportSearch").value.trim().toLowerCase();
+        const st = $("reportStatusFilter").value;
+        return state.reportRows.filter(r => {
+          if (st && (r.delivery_status || "").toLowerCase() !== st) return false;
+          if (!q) return true;
+          return ["phone","template_name","campaign_id","message_id","error_message","delivery_status"].some(k => String(r[k]||"").toLowerCase().includes(q));
+        });
+      }
+      function renderReportTable() {
+        const rows = getFilteredReportRows();
+        const body = $("reportTableBody");
+        if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="empty-cell">No matching records.</td></tr>'; return; }
+        body.innerHTML = rows.slice(0, 500).map(r => {
+          const st = (r.delivery_status || "").toLowerCase();
+          const cls = st==="sent"?"badge-green":st==="failed"?"badge-red":st==="refunded"?"badge-blue":"badge-amber";
+          return `<tr><td><code>${escHtml(r.phone||"—")}</code></td><td>${escHtml(r.template_name||"—")}</td><td><span class="badge ${cls}">${escHtml(st||"unknown")}</span></td><td><code>${escHtml(r.campaign_id||"")}</code></td><td><code>${escHtml((r.message_id||"").slice(0,20))}</code></td><td>${escHtml((r.error_message||"").slice(0,48))}</td><td>${escHtml((r.updated_at||"").replace("T"," ").slice(0,19))}</td></tr>`;
+        }).join("");
+      }
+      async function loadReports() {
+        const from = $("reportFromDate").value, to = $("reportToDate").value;
+        $("clearReportDatesBtn").disabled = !from && !to;
+        try {
+          const res = await gasCall("get_reports", {
+            latest: $("latestOnlyToggle").checked,
+            from_date: from,
+            to_date: to,
+            tz_offset_min: new Date().getTimezoneOffset(),
+          });
+          state.reportRows = res.data.rows || [];
+          const c = res.data.counts || {};
+          $("mTotal").textContent = c.total || 0;
+          $("mSent").textContent = c.sent || 0;
+          $("mFailed").textContent = c.failed || 0;
+          $("mQueued").textContent = c.queued || 0;
+          $("mRefunded").textContent = c.refunded || 0;
+          renderReportTable();
+        } catch (err) { showToast(err.message, "err"); }
+      }
+      $("refreshReportBtn").addEventListener("click", loadReports);
+      $("latestOnlyToggle").addEventListener("change", loadReports);
+      $("reportFromDate").addEventListener("change", loadReports);
+      $("reportToDate").addEventListener("change", loadReports);
+      $("clearReportDatesBtn").addEventListener("click", () => { $("reportFromDate").value = ""; $("reportToDate").value = ""; loadReports(); });
+      $("reportSearch").addEventListener("input", renderReportTable);
+      $("reportStatusFilter").addEventListener("change", renderReportTable);
+      $("downloadReportBtn").addEventListener("click", () => {
+        const rows = getFilteredReportRows();
+        if (!rows.length) { showToast("No rows to download.", "err"); return; }
+        const esc = v => { const s = String(v??""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; };
+        const hdr = ["updated_at","campaign_id","event","template_name","phone","delivery_status","message_id","error_message"];
+        const csv = [hdr.join(","), ...rows.map(r => hdr.map(k => esc(r[k])).join(","))].join("\n") + "\n";
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = "delivery_report.csv"; a.click(); URL.revokeObjectURL(a.href);
       });
 
-      // Init last username (URL is hardcoded above)
-      (function init() {
+      // ---- Init: Restore Session if Tab Refreshed ----
+      (async function init() {
+        updatePreview();
         const lastUser = localStorage.getItem(LAST_USER_KEY) || "";
         if (lastUser) $("loginUsername").value = lastUser;
+        const savedToken = sessionStorage.getItem(SESSION_KEY) || "";
+        if (!savedToken) return;
+        state.sessionToken = savedToken;
+        try {
+          const res = await gasCall("me", {});
+          enterApp(res.data.user, savedToken, res.data.active_job, res.data.last_job);
+        } catch (_) {
+          clearSessionAndShowLogin("");
+        }
       })();
     })();
   </script>
