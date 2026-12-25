@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self' javascript:" />
   <meta name="referrer" content="no-referrer" />
-  <title>WhatsApp Campaign Studio</title>
+  <title>Looco's Campaign Studio</title>
+  <link rel="icon" type="image/png" href="logo.png" />
   <style>
     :root {
       --bg: #f4f6f8;
@@ -74,8 +75,10 @@
       padding: 28px;
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
     }
-    .login-brand { display: flex; align-items: center; gap: 13px; margin-bottom: 20px; }
-    .login-brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .login-brand { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-bottom: 20px; }
+    .login-brand h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+    .login-logo { width: 120px; height: 120px; object-fit: contain; display: block; }
+    .brand-logo-img { width: 42px; height: 42px; object-fit: contain; flex-shrink: 0; display: block; }
 
     /* Header */
     .topbar {
@@ -405,12 +408,8 @@
   <section id="loginView" class="login-screen" aria-label="Sign in">
     <div class="login-card">
       <div class="login-brand">
-        <div class="brand-logo brand-logo-lg" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-            <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.7.8-.8 1-.2.2-.3.2-.5.1-1.4-.7-2.4-1.3-3.3-2.9-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 3 4.6 4.1 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3Z"/>
-          </svg>
-        </div>
-        <h1>WhatsApp Campaign Studio</h1>
+        <img src="logo.png" alt="Looco's Campaign Studio" class="login-logo" />
+        <h1>Looco's Campaign Studio</h1>
       </div>
 
       <div id="loginError" class="inline-alert inline-alert-error hidden" role="alert"></div>
@@ -437,14 +436,10 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
-          <div class="brand-logo" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-              <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.7.8-.8 1-.2.2-.3.2-.5.1-1.4-.7-2.4-1.3-3.3-2.9-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 3 4.6 4.1 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3Z"/>
-            </svg>
-          </div>
+          <img src="logo.png" alt="Looco's Campaign Studio" class="brand-logo-img" />
           <div>
-            <div class="brand-title">WhatsApp Campaign Studio</div>
-            <div class="brand-sub">Cloud Background Sender</div>
+            <div class="brand-title">Looco's Campaign Studio</div>
+            <div class="brand-sub">WhatsApp Marketing Solution</div>
           </div>
         </div>
 
@@ -494,7 +489,7 @@
                   <input id="imageFileInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden />
                   <div class="dropzone-icon">IMG</div>
                   <div><strong>Click to choose an image</strong> or drag and drop</div>
-                  <div class="dropzone-sub">JPEG or PNG up to 5 MiB — uploaded securely via Apps Script</div>
+                  <div class="dropzone-sub">JPEG or PNG up to 5 MiB</div>
                 </label>
 
                 <div id="localImageCard" class="local-img-card hidden">
@@ -636,7 +631,7 @@
                 <div><span class="step-badge">4</span><h2>Submit &amp; Background Auto-Send</h2></div>
               </div>
               <div class="inline-alert inline-alert-info" style="margin-top:0;margin-bottom:12px;">
-                Runs in the background via Google Apps Script. Once submitted, you can safely <strong>close this tab or lock your phone</strong> and check status later from any device. Failed or untried messages are automatically refunded from <code>campaign_logs.csv</code>.
+                Runs automatically in the background. Once submitted, you can safely <strong>close this tab or lock your phone</strong> and check status later from any device. Failed or untried messages are automatically refunded.
               </div>
               <label class="consent-row" for="optInCheck">
                 <input id="optInCheck" type="checkbox" />
@@ -661,7 +656,7 @@
                     <img id="previewImage" class="hidden" alt="Campaign header" />
                   </div>
                   <div class="wa-body" id="previewBody"><span class="muted">Your formatted promotion message will appear here…</span></div>
-                  <div class="wa-time">18:30</div>
+                  <div class="wa-time" id="previewTime">18:30 IST</div>
                   <div class="wa-buttons" id="previewButtons">
                     <div class="wa-btn"><span>📞</span><span id="previewCallText">Call</span></div>
                     <div class="wa-btn"><span>↗</span><span id="previewWebsiteText">Menu</span></div>
@@ -694,7 +689,7 @@
                 <button type="button" id="checkNowBtn" class="btn btn-secondary btn-sm" disabled>Check Approval Now</button>
                 <button type="button" id="cancelCampaignBtn" class="btn btn-danger btn-sm" disabled>Cancel</button>
               </div>
-              <div class="log-box" id="activityLog"><div class="log-empty">Live updates persist in Google Drive — safe to close tab.</div></div>
+              <div class="log-box" id="activityLog"><div class="log-empty">Live campaign updates will appear here — safe to close tab.</div></div>
             </div>
           </aside>
         </div>
@@ -706,7 +701,7 @@
           <div class="card-head">
             <div>
               <h2>Delivery Report</h2>
-              <p class="muted small">Loaded from your Drive <code>campaign_logs.csv</code>. Filter by date, status, or search.</p>
+              <p class="muted small">Filter by date (IST), status, or search term.</p>
             </div>
             <div class="btn-group">
               <label class="switch-row" for="latestOnlyToggle"><input id="latestOnlyToggle" type="checkbox" checked /><span>Latest per recipient</span></label>
@@ -770,8 +765,8 @@
 
   <script>
     (() => {
-      // Hardcoded Google Apps Script Web App URL (Method 2 Backend)
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxvGLOA0FFS2w2aljGXgIIbkKlyw5SUSsU1s0AjtiSf33eZrQ9IkRThLXqTN2UpQYwP/exec";
+      // Backend API endpoint
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzEpSwy9Z97dbvhNUBYg6VruxQ0OQUTUbYxFEfi0SBZhV5a6e76NRiAc_Ky9hzlxZQf/exec";
       const SESSION_KEY = "wacs_pages_session_token";
       const LAST_USER_KEY = "wacs_pages_last_user";
       const EMOJIS = ["🎉","🔥","✨","💥","🛍️","🎁","📣","⚡","🏷️","✅","👉","📞","💬","⏰","🚀","💎","❤️","⭐"];
@@ -803,6 +798,30 @@
         loadingStatus: false,
       };
 
+      function formatIstDateTime(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso);
+        const parts = new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+          hour12: true,
+        }).format(d);
+        return `${parts} IST`;
+      }
+
+      function formatIstTime(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso).slice(11, 19);
+        return new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+          hour12: true,
+        }).format(d);
+      }
+
       function escHtml(s) {
         return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
       }
@@ -829,7 +848,7 @@
         if (!resp.ok) throw new Error(`Server returned HTTP ${resp.status}.`);
         let res;
         try { res = await resp.json(); } catch (_) {
-          throw new Error("Web App returned a non-JSON response. Confirm deployment access is 'Anyone'.");
+          throw new Error("Service returned an unexpected response. Please try again later.");
         }
         if (res && res.success !== true) {
           if (res.data && res.data.unauthorized && requireAuth) {
@@ -844,8 +863,13 @@
 
       function defaultTemplatePrefix(username) {
         const clean = String(username || "campaign").toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "campaign";
-        const now = new Date();
-        return `${clean}_${now.getFullYear()}_${String(now.getMonth()+1).padStart(2,"0")}_${String(now.getDate()).padStart(2,"0")}_`;
+        const istDate = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date()).replace(/-/g, "_");
+        return `${clean}_${istDate}_`;
       }
 
       function clearSessionAndShowLogin(errMsg = "") {
@@ -915,7 +939,7 @@
         try {
           const res = await gasCall("login", { username, password }, false);
           if (!res.data || !res.data.session_token) {
-            throw new Error("Deployed Code.gs is outdated. Paste the new Method 2 Code.gs and deploy a New version.");
+            throw new Error("Service needs an update. Please contact your administrator.");
           }
           if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
             try { navigator.credentials.store(new PasswordCredential({ id: username, password, name: username })).catch(() => {}); } catch (_) {}
@@ -1022,6 +1046,8 @@
         $("previewCallText").textContent = $("callButtonText").value.trim() || "Call";
         $("previewWebsiteText").textContent = $("websiteButtonText").value.trim() || "Menu";
         $("previewButtons").classList.toggle("hidden", state.mode === "existing");
+        const pt = $("previewTime");
+        if (pt) pt.textContent = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date()) + " IST";
         updateLaunchSummary();
       }
       function applyFormat(kind) {
@@ -1330,7 +1356,7 @@
 
         $("trackTemplateName").textContent = job.template_name || "—";
         $("trackChecks").textContent = String(job.checks_done || 0);
-        $("trackLastTick").textContent = job.updated_at ? `• updated ${job.updated_at.slice(11, 19)} UTC` : "";
+        $("trackLastTick").textContent = job.updated_at ? `• updated ${formatIstTime(job.updated_at)} IST` : "";
         $("trackRefundRow").classList.toggle("hidden", !(job.refund_count > 0));
         $("trackRefundCount").textContent = String(job.refund_count || 0);
 
@@ -1344,7 +1370,7 @@
 
         if (job.logs && job.logs.length) {
           const lb = $("activityLog");
-          lb.innerHTML = job.logs.map(l => `<div class="log-line ${escHtml(l.level)}"><span class="log-time">${escHtml((l.time||"").slice(11,19))}</span>${escHtml(l.message)}</div>`).join("");
+          lb.innerHTML = job.logs.map(l => `<div class="log-line ${escHtml(l.level)}"><span class="log-time">${escHtml(formatIstTime(l.time))}</span>${escHtml(l.message)}</div>`).join("");
           lb.scrollTop = lb.scrollHeight;
         }
 
@@ -1363,7 +1389,7 @@
       }
       function startPolling() {
         if (state.pollTimer) return;
-        // Poll every 30s only while tab is visible (conserves Apps Script quota)
+        // Poll every 30s only while tab is visible (conserves backend quota)
         state.pollTimer = setInterval(() => {
           if (document.visibilityState === "visible") refreshStatus();
         }, 30000);
@@ -1456,7 +1482,7 @@
         body.innerHTML = rows.slice(0, 500).map(r => {
           const st = (r.delivery_status || "").toLowerCase();
           const cls = st==="sent"?"badge-green":st==="failed"?"badge-red":st==="refunded"?"badge-blue":"badge-amber";
-          return `<tr><td><code>${escHtml(r.phone||"—")}</code></td><td>${escHtml(r.template_name||"—")}</td><td><span class="badge ${cls}">${escHtml(st||"unknown")}</span></td><td><code>${escHtml(r.campaign_id||"")}</code></td><td><code>${escHtml((r.message_id||"").slice(0,20))}</code></td><td>${escHtml((r.error_message||"").slice(0,48))}</td><td>${escHtml((r.updated_at||"").replace("T"," ").slice(0,19))}</td></tr>`;
+          return `<tr><td><code>${escHtml(r.phone||"—")}</code></td><td>${escHtml(r.template_name||"—")}</td><td><span class="badge ${cls}">${escHtml(st||"unknown")}</span></td><td><code>${escHtml(r.campaign_id||"")}</code></td><td><code>${escHtml((r.message_id||"").slice(0,20))}</code></td><td>${escHtml((r.error_message||"").slice(0,48))}</td><td>${escHtml(formatIstDateTime(r.updated_at))}</td></tr>`;
         }).join("");
       }
       async function loadReports() {
@@ -1467,7 +1493,6 @@
             latest: $("latestOnlyToggle").checked,
             from_date: from,
             to_date: to,
-            tz_offset_min: new Date().getTimezoneOffset(),
           });
           state.reportRows = res.data.rows || [];
           const c = res.data.counts || {};
@@ -1490,8 +1515,8 @@
         const rows = getFilteredReportRows();
         if (!rows.length) { showToast("No rows to download.", "err"); return; }
         const esc = v => { const s = String(v??""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; };
-        const hdr = ["updated_at","campaign_id","event","template_name","phone","delivery_status","message_id","error_message"];
-        const csv = [hdr.join(","), ...rows.map(r => hdr.map(k => esc(r[k])).join(","))].join("\n") + "\n";
+        const hdr = ["timestamp_ist","campaign_id","event","template_name","phone","delivery_status","message_id","error_message"];
+        const csv = [hdr.join(","), ...rows.map(r => [formatIstDateTime(r.updated_at), r.campaign_id, r.event, r.template_name, r.phone, r.delivery_status, r.message_id, r.error_message].map(esc).join(","))].join("\n") + "\n";
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
         a.download = "delivery_report.csv"; a.click(); URL.revokeObjectURL(a.href);
       });
