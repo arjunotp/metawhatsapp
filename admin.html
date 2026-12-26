@@ -852,6 +852,66 @@
 
       <!-- CAMPAIGNS & LOGS TAB -->
       <section id="tab-campaigns" class="tab-panel">
+        <div class="metrics-4" id="workerMetricsRow">
+          <div class="metric"><span>Workers Online</span><strong id="wStatusText" class="muted">0 / 0</strong></div>
+          <div class="metric"><span>Idle / Busy</span><strong id="wHost" style="font-size:18px;">0 / 0</strong></div>
+          <div class="metric"><span>Latest Heartbeat (IST)</span><strong id="wLastSeen" style="font-size:13.5px;">—</strong></div>
+          <div class="metric"><span>Sent Today (All Workers)</span><strong id="wSentToday" class="text-green">0</strong></div>
+        </div>
+
+        <div id="pendingWorkersCard" class="card hidden" style="margin-bottom:16px;border-color:#fde68a;background:#fffdf7;">
+          <div class="card-head">
+            <div>
+              <h2>Pending Worker Approvals</h2>
+              <p>Verify the <strong>Pairing Code</strong> displayed on the new machine's terminal, customize its label if desired, and click <strong>Approve</strong> to auto-generate a unique API key.</p>
+            </div>
+            <span id="pendingWorkersBadge" class="badge badge-amber">0 pending</span>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th>Pairing Code</th>
+                  <th>Device ID</th>
+                  <th>Hostname / OS</th>
+                  <th>Requested (IST)</th>
+                  <th>Worker Label</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pendingWorkersTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <div>
+              <h2>Connected Workers</h2>
+              <p>No API keys are stored on worker machines manually. Approved machines receive a unique key automatically and can be revoked individually anytime.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:780px;">
+              <thead>
+                <tr>
+                  <th>Worker Label</th>
+                  <th>Device ID</th>
+                  <th>Host / OS</th>
+                  <th>Status</th>
+                  <th>Current Campaign</th>
+                  <th>Sent Today</th>
+                  <th>Last Heartbeat (IST)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="workersTbody">
+                <tr><td colspan="8" class="empty-cell">No workers registered yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <div>
@@ -1047,7 +1107,7 @@
   <script>
     (() => {
       // Backend API endpoint
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwlAWT6_KLgcMBdiatzgaJZRsso5mOybllryutaouUbL2164Y6C5-3sB9OSucOPMXqf/exec";
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyBcp2ODYJFuIZveNjI8QkYLq7GdLbNaOy3TdqUIWU403y7EF_OETGD2h77TOjsiSP-/exec";
       const LAST_USER_KEY = "wacs_admin_last_user";
       const ADMIN_SESSION_KEY = "wacs_admin_session_token";
 
@@ -1439,6 +1499,7 @@
           state.activeSessions = Array.isArray(d.active_sessions) ? d.active_sessions : [];
           state.activeCampaigns = Array.isArray(d.active_campaigns) ? d.active_campaigns : [];
           state.recentCampaigns = Array.isArray(d.recent_campaigns) ? d.recent_campaigns : [];
+          renderWorkerStatusCard(d.worker_status || null);
           if (d.checked_at) {
             const stamp = `Last updated: ${formatIstDateTime(d.checked_at)}`;
             $("sessionsMeta").textContent = `View live signed-in sessions and terminate access immediately. • ${stamp}`;
@@ -1582,11 +1643,195 @@
         }
       }
 
+      async function workerAdminAction(action, payload, confirmMsg) {
+        if (confirmMsg && !confirm(confirmMsg)) return;
+        try {
+          const res = await callApi(state.webappUrl, {
+            action,
+            session_token: state.sessionToken,
+            ...payload,
+          });
+          if (res.data && res.data.worker_status) {
+            renderWorkerStatusCard(res.data.worker_status);
+          }
+          showToast(res.message || "Updated worker device.", "ok");
+        } catch (err) {
+          showToast(err.message, "err");
+        }
+      }
+
+      function renderWorkerStatusCard(ws) {
+        const snap = ws || { online: false, online_count: 0, idle_count: 0, busy_count: 0, pending_count: 0, total_registered: 0, total_sent_today: 0, pending_workers: [], workers: [] };
+        const pending = Array.isArray(snap.pending_workers) ? snap.pending_workers : [];
+        state.pendingWorkersCount = pending.length;
+        const workers = Array.isArray(snap.workers) ? snap.workers : [];
+        const oc = Number(snap.online_count) || 0;
+        const tot = Number(snap.total_registered) || workers.filter(w => w.status === "approved").length;
+        const stEl = $("wStatusText");
+        stEl.textContent = `${oc} / ${tot}`;
+        stEl.className = oc > 0 ? "text-green" : "muted";
+        $("wHost").textContent = `${Number(snap.idle_count) || 0} / ${Number(snap.busy_count) || 0}`;
+        $("wLastSeen").textContent = snap.last_heartbeat_at ? formatIstDateTime(snap.last_heartbeat_at) : "Never connected";
+        $("wSentToday").textContent = Number(snap.total_sent_today ?? snap.sent_today ?? 0).toLocaleString();
+
+        // Update Campaigns & Logs tab badge immediately (shows active + pending approvals)
+        const cBadge = $("campaignsTabBadge");
+        const actLen = (state.activeCampaigns || []).length;
+        cBadge.textContent = pending.length > 0 ? `${actLen}+${pending.length}` : String(actLen);
+        cBadge.classList.toggle("live", actLen > 0 || pending.length > 0);
+
+        // Update Pending Approvals Card
+        const pCard = $("pendingWorkersCard");
+        pCard.classList.toggle("hidden", pending.length === 0);
+        $("pendingWorkersBadge").textContent = `${pending.length} pending`;
+        const pBody = $("pendingWorkersTbody");
+        pBody.textContent = "";
+        pending.forEach((p) => {
+          const tr = document.createElement("tr");
+
+          const tdCode = document.createElement("td");
+          const codeEl = makeCode(p.pairing_code || "—");
+          codeEl.style.fontWeight = "800";
+          codeEl.style.fontSize = "13px";
+          codeEl.style.letterSpacing = "0.06em";
+          tdCode.appendChild(codeEl);
+
+          const tdDid = document.createElement("td"); tdDid.appendChild(makeCode(p.device_id));
+
+          const tdHost = document.createElement("td");
+          tdHost.textContent = `${p.hostname || "Unknown"}${p.os_info ? ` (${p.os_info})` : ""}`;
+
+          const tdReq = document.createElement("td");
+          tdReq.textContent = formatIstDateTime(p.requested_at) || "—";
+          tdReq.style.whiteSpace = "nowrap";
+
+          const tdLbl = document.createElement("td");
+          const inLbl = document.createElement("input");
+          inLbl.type = "text";
+          inLbl.value = p.worker_id || p.hostname || p.device_id;
+          inLbl.style.minWidth = "140px";
+          inLbl.maxLength = 64;
+          inLbl.setAttribute("aria-label", `Worker label for ${p.device_id}`);
+          tdLbl.appendChild(inLbl);
+
+          const tdAct = document.createElement("td");
+          tdAct.style.whiteSpace = "nowrap";
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex"; wrap.style.gap = "6px";
+
+          const btnApp = document.createElement("button");
+          btnApp.type = "button";
+          btnApp.className = "btn btn-primary btn-xs";
+          btnApp.textContent = "Approve";
+          btnApp.addEventListener("click", () => {
+            const label = inLbl.value.trim() || p.hostname || p.device_id;
+            workerAdminAction(
+              "admin_approve_worker",
+              { device_id: p.device_id, worker_id: label },
+              `Approve machine "${label}" (Pairing Code: ${p.pairing_code})?\nA unique API key will be auto-generated and delivered once to that PC.`
+            );
+          });
+
+          const btnRej = document.createElement("button");
+          btnRej.type = "button";
+          btnRej.className = "btn btn-danger btn-xs";
+          btnRej.textContent = "Reject";
+          btnRej.addEventListener("click", () => {
+            workerAdminAction(
+              "admin_reject_worker",
+              { device_id: p.device_id },
+              `Reject enrollment request from "${p.hostname || p.device_id}"?`
+            );
+          });
+
+          wrap.appendChild(btnApp);
+          wrap.appendChild(btnRej);
+          tdAct.appendChild(wrap);
+
+          [tdCode, tdDid, tdHost, tdReq, tdLbl, tdAct].forEach((td) => tr.appendChild(td));
+          pBody.appendChild(tr);
+        });
+
+        // Update Approved / Registered Workers Table
+        const tbody = $("workersTbody");
+        tbody.textContent = "";
+        if (!workers.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 8;
+          td.className = "empty-cell";
+          td.textContent = "No worker machines approved yet. Run worker.py on a PC to send an approval request.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        workers.forEach((w) => {
+          const tr = document.createElement("tr");
+          const tdId = document.createElement("td");
+          const strong = document.createElement("strong");
+          strong.textContent = w.worker_id || "—";
+          tdId.appendChild(strong);
+          if (w.approved_by) {
+            const sub = document.createElement("div");
+            sub.className = "small muted";
+            sub.textContent = `Approved by ${w.approved_by}`;
+            tdId.appendChild(sub);
+          }
+
+          const tdDid = document.createElement("td"); tdDid.appendChild(makeCode(w.device_id || "—"));
+          const tdH = document.createElement("td"); tdH.textContent = `${w.hostname || "—"}${w.os_info ? ` (${w.os_info})` : ""}`;
+
+          const tdSt = document.createElement("td");
+          if (w.status === "revoked") tdSt.appendChild(makeBadge("Revoked", "badge-red"));
+          else if (w.status === "rejected") tdSt.appendChild(makeBadge("Rejected", "badge-red"));
+          else if (w.key_pending_pickup) tdSt.appendChild(makeBadge("Awaiting Key Pickup", "badge-amber"));
+          else if (w.online) tdSt.appendChild(makeBadge(w.busy ? "Busy" : "Online (Idle)", w.busy ? "badge-amber" : "badge-green"));
+          else tdSt.appendChild(makeBadge("Offline", "badge-neutral"));
+
+          const tdC = document.createElement("td");
+          if (w.active_campaign_id) tdC.appendChild(makeCode(`#${w.active_campaign_id}`)); else tdC.textContent = "—";
+          const tdS = document.createElement("td"); tdS.textContent = Number(w.sent_today || 0).toLocaleString();
+          const tdL = document.createElement("td"); tdL.textContent = w.last_heartbeat_at ? formatIstDateTime(w.last_heartbeat_at) : "—"; tdL.style.whiteSpace = "nowrap";
+
+          const tdAct = document.createElement("td");
+          tdAct.style.whiteSpace = "nowrap";
+          const awrap = document.createElement("div");
+          awrap.style.display = "flex"; awrap.style.gap = "6px";
+          if (w.status === "approved") {
+            const rBtn = document.createElement("button");
+            rBtn.type = "button";
+            rBtn.className = "btn btn-danger btn-xs";
+            rBtn.textContent = "Revoke";
+            rBtn.addEventListener("click", () => workerAdminAction(
+              "admin_revoke_worker",
+              { device_id: w.device_id },
+              `Revoke worker "${w.worker_id}"?\nIts API key will stop working immediately. Other workers are unaffected.`
+            ));
+            awrap.appendChild(rBtn);
+          }
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-ghost btn-xs";
+          delBtn.textContent = "Remove";
+          delBtn.addEventListener("click", () => workerAdminAction(
+            "admin_remove_worker",
+            { device_id: w.device_id },
+            `Remove device "${w.worker_id || w.device_id}" from the registry?`
+          ));
+          awrap.appendChild(delBtn);
+          tdAct.appendChild(awrap);
+
+          [tdId, tdDid, tdH, tdSt, tdC, tdS, tdL, tdAct].forEach((td) => tr.appendChild(td));
+          tbody.appendChild(tr);
+        });
+      }
+
       function renderCampaigns() {
         const active = state.activeCampaigns;
         const badge = $("campaignsTabBadge");
-        badge.textContent = String(active.length);
-        badge.classList.toggle("live", active.length > 0);
+        const pCount = (state.pendingWorkersCount || 0);
+        badge.textContent = pCount > 0 ? `${active.length}+${pCount}` : String(active.length);
+        badge.classList.toggle("live", active.length > 0 || pCount > 0);
 
         $("activeCampaignsEmpty").classList.toggle("hidden", active.length > 0);
         const grid = $("activeCampaignsGrid");
@@ -1617,7 +1862,8 @@
           const m1 = document.createElement("div");
           m1.textContent = `Started: ${formatIstDateTime(job.started_at)} • Updated: ${formatIstDateTime(job.updated_at)}`;
           const m2 = document.createElement("div");
-          m2.textContent = `Source: ${job.source === "saved_contacts" ? "My Contacts" : "CSV Upload"}${job.seq_ranges ? ` • Seq ${job.seq_ranges}` : ""}`;
+          const engLabel = job.executor === "worker" ? (job.worker_id ? `Local Worker (${job.worker_id})` : "Local Worker (queued)") : "Cloud Background";
+          m2.textContent = `Engine: ${engLabel} • Source: ${job.source === "saved_contacts" ? "My Contacts" : "CSV Upload"}${job.seq_ranges ? ` • Seq ${job.seq_ranges}` : ""}`;
           meta.appendChild(m1);
           meta.appendChild(m2);
           card.appendChild(meta);
@@ -1719,7 +1965,11 @@
           const tdU = document.createElement("td"); const us = document.createElement("strong"); us.textContent = c.username; tdU.appendChild(us);
           const tdT = document.createElement("td"); tdT.textContent = c.template_name || "—"; tdT.style.maxWidth = "200px"; tdT.style.overflow = "hidden"; tdT.style.textOverflow = "ellipsis"; tdT.style.whiteSpace = "nowrap"; tdT.title = c.template_name || "";
           const tdSeq = document.createElement("td"); if (c.seq_ranges) tdSeq.appendChild(makeCode(c.seq_ranges)); else tdSeq.textContent = "—";
-          const tdSt = document.createElement("td"); tdSt.appendChild(makeBadge(c.status || "unknown", statusBadgeClass(c.status)));
+          const tdSt = document.createElement("td");
+          tdSt.appendChild(makeBadge(c.status || "unknown", statusBadgeClass(c.status)));
+          const engB = makeBadge(c.executor === "worker" ? "Worker" : "Cloud", c.executor === "worker" ? "badge-blue" : "badge-neutral");
+          engB.style.marginLeft = "4px";
+          tdSt.appendChild(engB);
           const tdPr = document.createElement("td"); tdPr.textContent = `${c.sent_count || 0} / ${c.failed_count || 0} / ${c.total_count || 0}`;
           const tdRef = document.createElement("td"); tdRef.textContent = String(c.refund_count || 0);
           const tdS = document.createElement("td"); tdS.textContent = formatIstDateTime(c.started_at) || "—"; tdS.style.whiteSpace = "nowrap";

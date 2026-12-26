@@ -803,9 +803,35 @@
             <div class="card">
               <div class="card-head">
                 <div><span class="step-badge">4</span><h2>Submit &amp; Background Auto-Send</h2></div>
+                <span id="workerStatusBadge" class="badge badge-neutral">Worker: Checking…</span>
               </div>
               <div class="inline-alert inline-alert-info" style="margin-top:0;margin-bottom:12px;">
                 Runs automatically in the background. Once submitted, you can safely <strong>close this tab or lock your phone</strong> and check status later from any device. Failed or untried messages are automatically refunded.
+              </div>
+              <div class="filter-box" style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                  <strong style="font-size:12.5px;">Sending Engine</strong>
+                  <span id="workerMetaHint" class="muted small" style="margin:0;"></span>
+                </div>
+                <div class="grid-2">
+                  <label class="consent-row" for="execWorker" id="execWorkerLabel" style="align-items:center;">
+                    <input type="radio" name="execEngine" id="execWorker" value="worker" style="margin-top:0;" />
+                    <div>
+                      <strong>Local Worker</strong> <span class="badge badge-green" style="font-size:10px;">Fast</span>
+                      <div class="muted small" style="margin:0;">No daily send limit • ideal for large batches</div>
+                    </div>
+                  </label>
+                  <label class="consent-row" for="execWebapp" style="align-items:center;">
+                    <input type="radio" name="execEngine" id="execWebapp" value="webapp" checked style="margin-top:0;" />
+                    <div>
+                      <strong>Cloud Background</strong>
+                      <div class="muted small" style="margin:0;">Always available fallback • runs anytime</div>
+                    </div>
+                  </label>
+                </div>
+                <div id="cloudLargeWarn" class="inline-warn hidden">
+                  Large campaign (&gt;5,000 recipients). Consider starting a <strong>Local Worker</strong> for faster sending and to avoid daily cloud send limits.
+                </div>
               </div>
               <label class="consent-row" for="optInCheck">
                 <input id="optInCheck" type="checkbox" />
@@ -849,6 +875,7 @@
               </div>
               <div class="tracker-meta">
                 <div><span class="muted">Template:</span> <code id="trackTemplateName">—</code></div>
+                <div><span class="muted">Engine:</span> <span id="trackEngine" class="badge badge-neutral">—</span></div>
                 <div><span class="muted">Checks:</span> <span id="trackChecks">0</span> <span id="trackLastTick" class="muted"></span></div>
                 <div id="trackRefundRow" class="hidden"><span class="muted">Refunded:</span> <strong id="trackRefundCount" class="text-green">0</strong></div>
               </div>
@@ -1148,7 +1175,7 @@
   <script>
     (() => {
       // Backend API endpoint
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwlAWT6_KLgcMBdiatzgaJZRsso5mOybllryutaouUbL2164Y6C5-3sB9OSucOPMXqf/exec";
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyBcp2ODYJFuIZveNjI8QkYLq7GdLbNaOy3TdqUIWU403y7EF_OETGD2h77TOjsiSP-/exec";
       const SESSION_KEY = "wacs_pages_session_token";
       const LAST_USER_KEY = "wacs_pages_last_user";
       const EMOJIS = ["🎉","🔥","✨","💥","🛍️","🎁","📣","⚡","🏷️","✅","👉","📞","💬","⏰","🚀","💎","❤️","⭐"];
@@ -1307,7 +1334,44 @@
         updateLaunchSummary();
       }
 
-      function enterApp(user, token, activeJob, lastJob) {
+      function updateWorkerStatusUI(ws, autoSelect = false) {
+        const snap = ws || { online: false };
+        state.workerStatus = snap;
+        const badge = $("workerStatusBadge");
+        const wRadio = $("execWorker");
+        const cRadio = $("execWebapp");
+        const wLabel = $("execWorkerLabel");
+        const hint = $("workerMetaHint");
+        if (snap.online) {
+          const oc = Number(snap.online_count) || 1;
+          const ic = Number(snap.idle_count) || 0;
+          badge.className = "badge badge-green";
+          if (oc > 1) {
+            badge.textContent = `${oc} Workers Online (${ic} Idle)`;
+          } else {
+            badge.textContent = snap.busy ? "Local Worker: Online (Busy)" : "Local Worker: Online";
+          }
+          wRadio.disabled = false;
+          wLabel.style.opacity = "1";
+          hint.textContent = oc > 1
+            ? `${oc} worker machines live (${ic} idle) • auto-failover enabled`
+            : `${snap.hostname || snap.worker_id || "Worker"} active • last seen ${formatIstTime(snap.last_heartbeat_at)} IST`;
+          if (autoSelect) wRadio.checked = true;
+        } else {
+          badge.className = "badge badge-neutral";
+          badge.textContent = "Local Worker: Offline";
+          wRadio.disabled = true;
+          wLabel.style.opacity = "0.55";
+          cRadio.checked = true;
+          hint.textContent = snap.last_heartbeat_at
+            ? `Last seen ${formatIstDateTime(snap.last_heartbeat_at)} — using Cloud Background`
+            : "Start a local worker for faster bulk sends, or use Cloud Background";
+        }
+        updateLaunchSummary();
+      }
+      ["execWorker", "execWebapp"].forEach(id => $(id).addEventListener("change", updateLaunchSummary));
+
+      function enterApp(user, token, activeJob, lastJob, workerStatus) {
         state.sessionToken = token;
         state.user = user;
         localStorage.setItem(SESSION_KEY, token);
@@ -1321,6 +1385,7 @@
           $("existingLanguage").value = user.default_language;
         }
         updateBalanceUI(user.message_balance ?? 0);
+        updateWorkerStatusUI(workerStatus, true);
         renderJobStatus(activeJob, lastJob);
         if (activeJob) startPolling();
         loadSavedContacts(true, true);
@@ -1356,7 +1421,7 @@
             try { navigator.credentials.store(new PasswordCredential({ id: username, password, name: username })).catch(() => {}); } catch (_) {}
           }
           $("loginPassword").value = "";
-          enterApp(res.data.user, res.data.session_token, res.data.active_job, res.data.last_job);
+          enterApp(res.data.user, res.data.session_token, res.data.active_job, res.data.last_job, res.data.worker_status);
           showToast(`Signed in as ${res.data.user.username}.`, "ok");
         } catch (err) {
           $("loginPassword").value = "";
@@ -2514,7 +2579,10 @@
       });
 
       function updateLaunchSummary() {
-        const el = $("launchSummary"), errEl = $("launchBalanceError");
+        const el = $("launchSummary"), errEl = $("launchBalanceError"), cloudWarn = $("cloudLargeWarn");
+        const usingCloud = !$("execWorker").checked || $("execWorker").disabled;
+        const count = state.contactsConfirmed ? state.confirmedPhones.length : 0;
+        cloudWarn.classList.toggle("hidden", !(usingCloud && count > 5000));
         if (state.contactsConfirmed) {
           if (state.confirmedPhones.length > state.messageBalance) {
             el.textContent = `${state.confirmedPhones.length} contacts vs last known balance ${state.messageBalance}. Submit checks live CSV.`;
@@ -2573,6 +2641,9 @@
         });
 
         $("trackTemplateName").textContent = job.template_name || "—";
+        const eng = $("trackEngine");
+        if (job.executor === "worker") { eng.className = "badge badge-blue"; eng.textContent = job.worker_id ? `Local Worker • ${job.worker_id}` : "Local Worker"; }
+        else { eng.className = "badge badge-neutral"; eng.textContent = "Cloud Background"; }
         $("trackChecks").textContent = String(job.checks_done || 0);
         $("trackLastTick").textContent = job.updated_at ? `• updated ${formatIstTime(job.updated_at)} IST` : "";
         $("trackRefundRow").classList.toggle("hidden", !(job.refund_count > 0));
@@ -2601,6 +2672,7 @@
         try {
           const res = await gasCall("get_campaign_status", {});
           updateBalanceUI(res.data.message_balance);
+          if (res.data.worker_status) updateWorkerStatusUI(res.data.worker_status, false);
           renderJobStatus(res.data.active_job, res.data.last_job);
         } catch (_) {}
         finally { state.loadingStatus = false; }
@@ -2621,8 +2693,10 @@
         if (!state.localImage) { showToast("Upload a local JPEG/PNG image first.", "err"); return; }
         if (!$("optInCheck").checked) { showToast("Confirm recipient opt-in consent.", "err"); return; }
 
+        const selectedExec = ($("execWorker").checked && !$("execWorker").disabled) ? "worker" : "webapp";
         const payload = {
           mode: state.mode,
+          executor: selectedExec,
           source: state.confirmedSource || "csv_upload",
           contact_seqs: state.confirmedSeqs || [],
           filter_summary: state.confirmedFilterSummary || "",
@@ -2650,10 +2724,12 @@
         try {
           const res = await gasCall("start_campaign", payload);
           updateBalanceUI(res.data.message_balance);
+          if (res.data.worker_status) updateWorkerStatusUI(res.data.worker_status, false);
           renderJobStatus(res.data.active_job, state.lastJob);
           startPolling();
-          showToast("Campaign queued! Safe to close this tab.", "ok");
+          showToast(res.message || "Campaign queued! Safe to close this tab.", "ok");
         } catch (err) {
+          if (err.data && err.data.worker_status) updateWorkerStatusUI(err.data.worker_status, false);
           if (err.data && err.data.current_balance !== undefined) updateBalanceUI(err.data.current_balance);
           $("launchBalanceError").textContent = err.message;
           $("launchBalanceError").classList.remove("hidden");
@@ -2752,7 +2828,7 @@
         state.sessionToken = savedToken;
         try {
           const res = await gasCall("me", {});
-          enterApp(res.data.user, savedToken, res.data.active_job, res.data.last_job);
+          enterApp(res.data.user, savedToken, res.data.active_job, res.data.last_job, res.data.worker_status);
         } catch (err) {
           // Only drop the saved token if the server explicitly rejected it as unauthorized
           if (err && err.data && err.data.unauthorized) {
