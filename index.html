@@ -3,10 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self' javascript:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com https://loocos-webhook.loocos-pizza.workers.dev; base-uri 'none'; form-action 'self' javascript:" />
   <meta name="referrer" content="no-referrer" />
   <title>Looco's Campaign Studio</title>
   <link rel="icon" type="image/png" href="logo.png" />
+  <script>
+    try { if (localStorage.getItem("wacs_pages_session_token")) document.documentElement.classList.add("auth-checking"); } catch (_) {}
+  </script>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -405,6 +408,10 @@
     .seq-input-row input { width: 92px; }
     .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
     .metric-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .metric-grid-6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .metric-sub { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    @media (max-width: 980px) { .metric-grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .metric-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .cell-truncate { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .contact-import-card { margin-bottom: 16px; }
     .nav-tabs { flex-wrap: wrap; }
@@ -425,6 +432,15 @@
     .toast.ok { background: #065f46; }
     .toast.err { background: #991b1b; }
 
+    /* Auth Restore Splash (prevents login flash on refresh) */
+    .auth-splash { display: none; min-height: 100vh; place-items: center; padding: 24px; background: radial-gradient(circle at 15% 15%, rgba(0, 168, 132, 0.12), transparent 40%), radial-gradient(circle at 85% 85%, rgba(37, 99, 235, 0.08), transparent 40%), var(--bg); }
+    html.auth-checking #loginView { display: none !important; }
+    html.auth-checking .auth-splash { display: grid; }
+    .splash-card { text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 30px 36px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08); }
+    .splash-spinner { width: 26px; height: 26px; border: 3px solid var(--border-strong); border-top-color: var(--primary); border-radius: 50%; animation: wacs-spin 0.75s linear infinite; margin: 14px auto 8px; }
+    @keyframes wacs-spin { to { transform: rotate(360deg); } }
+    .last-run-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 11px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); font-size: 12px; color: #334155; margin-bottom: 10px; }
+
     @media (max-width: 980px) {
       .workspace { grid-template-columns: 1fr; }
       .sidebar-sticky { position: static; }
@@ -444,6 +460,16 @@
   </style>
 </head>
 <body>
+  <!-- SESSION RESTORE SPLASH -->
+  <div id="authSplash" class="auth-splash" aria-live="polite">
+    <div class="splash-card">
+      <img src="logo.png" alt="Looco's Campaign Studio" class="login-logo" style="width:92px;height:92px;margin:0 auto;" />
+      <div style="font-weight:800;font-size:17px;margin-top:8px;">Looco's Campaign Studio</div>
+      <div class="splash-spinner"></div>
+      <div class="muted small">Restoring session…</div>
+    </div>
+  </div>
+
   <!-- LOGIN VIEW (MINIMAL) -->
   <section id="loginView" class="login-screen" aria-label="Sign in">
     <div class="login-card">
@@ -884,13 +910,18 @@
                 <span id="progressCounts">0 / 0 processed</span>
                 <span id="progressDetail" class="muted"></span>
               </div>
+              <div id="lastRunNotice" class="last-run-notice hidden">
+                <span id="lastRunNoticeText"></span>
+                <button type="button" id="dismissLastRunBtn" class="link-btn">Dismiss</button>
+              </div>
               <div id="trackerError" class="inline-alert inline-alert-error hidden"></div>
               <div class="tracker-actions">
                 <button type="button" id="refreshStatusBtn" class="btn btn-secondary btn-sm">Refresh Status</button>
                 <button type="button" id="checkNowBtn" class="btn btn-secondary btn-sm" disabled>Check Approval Now</button>
                 <button type="button" id="cancelCampaignBtn" class="btn btn-danger btn-sm" disabled>Cancel</button>
+                <button type="button" id="clearTrackerBtn" class="btn btn-ghost btn-sm hidden">Clear</button>
               </div>
-              <div class="log-box" id="activityLog"><div class="log-empty">Live campaign updates will appear here — safe to close tab.</div></div>
+              <div class="log-box" id="activityLog"><div class="log-empty">No active campaign. Live updates will appear here once you submit.</div></div>
             </div>
           </aside>
         </div>
@@ -1084,21 +1115,35 @@
           <div class="card-head">
             <div>
               <h2>Delivery Report</h2>
-              <p class="muted small">Filter by date (IST), status, or search term.</p>
+              <p class="muted small">Live delivery status, read receipts, and link clicks (IST).</p>
             </div>
             <div class="btn-group">
+              <span id="liveTrackingBadge" class="badge badge-neutral">Standard Logs</span>
+              <button type="button" id="toggleClicksBtn" class="btn btn-secondary btn-sm hidden">Link Clicks</button>
+              <button type="button" id="openSuppressionsBtn" class="btn btn-secondary btn-sm hidden">Suppressed (0)</button>
               <label class="switch-row" for="latestOnlyToggle"><input id="latestOnlyToggle" type="checkbox" checked /><span>Latest per recipient</span></label>
               <button type="button" id="refreshReportBtn" class="btn btn-secondary btn-sm">Refresh</button>
               <button type="button" id="downloadReportBtn" class="btn btn-primary btn-sm">Download CSV</button>
             </div>
           </div>
 
-          <div class="metric-grid">
+          <div class="metric-grid-6">
             <div class="metric"><span class="metric-label">Total</span><strong id="mTotal">0</strong></div>
-            <div class="metric"><span class="metric-label">Sent</span><strong id="mSent" class="text-green">0</strong></div>
-            <div class="metric"><span class="metric-label">Failed</span><strong id="mFailed" class="text-red">0</strong></div>
-            <div class="metric"><span class="metric-label">Queued</span><strong id="mQueued">0</strong></div>
-            <div class="metric"><span class="metric-label">Refunded</span><strong id="mRefunded" class="text-blue">0</strong></div>
+            <div class="metric"><span class="metric-label">Sent</span><strong id="mSent">0</strong><span id="mSentPct" class="metric-sub"></span></div>
+            <div class="metric"><span class="metric-label">Delivered</span><strong id="mDelivered" class="text-blue">0</strong><span id="mDeliveredPct" class="metric-sub"></span></div>
+            <div class="metric"><span class="metric-label">Read</span><strong id="mRead" class="text-green">0</strong><span id="mReadPct" class="metric-sub"></span></div>
+            <div class="metric"><span class="metric-label">Failed</span><strong id="mFailed" class="text-red">0</strong><span id="mQueuedNote" class="metric-sub"></span></div>
+            <div class="metric"><span class="metric-label">Link Clicks</span><strong id="mClicks" class="text-blue">0</strong><span id="mClicksNote" class="metric-sub"></span></div>
+          </div>
+
+          <div id="clicksPanel" class="csv-panel hidden" style="margin-bottom:12px;">
+            <div class="csv-meta"><strong>Campaign Menu / Offer Link Clicks</strong><button type="button" id="closeClicksBtn" class="btn btn-ghost btn-sm">Hide</button></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Campaign ID</th><th>Template</th><th>Tracked Link</th><th>Destination</th><th>Clicks</th><th>Last Click (IST)</th></tr></thead>
+                <tbody id="clicksTableBody"><tr><td colspan="6" class="empty-cell">No tracked links yet.</td></tr></tbody>
+              </table>
+            </div>
           </div>
 
           <div class="filter-row-dates">
@@ -1107,6 +1152,8 @@
             <div class="date-filter-field"><label for="reportToDate">To</label><input id="reportToDate" type="date" /></div>
             <select id="reportStatusFilter">
               <option value="">All statuses</option>
+              <option value="read">read</option>
+              <option value="delivered">delivered</option>
               <option value="sent">sent</option>
               <option value="failed">failed</option>
               <option value="queued">queued</option>
@@ -1152,6 +1199,22 @@
     </div>
   </div>
 
+  <!-- SUPPRESSED NUMBERS MODAL (OPT-OUT / UNDELIVERABLE) -->
+  <div id="suppressionsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:680px;">
+      <div class="modal-head">
+        <div><h2>Suppressed Numbers</h2><p class="muted small">Automatically recorded STOP opt-outs and permanently undeliverable numbers.</p></div>
+        <button type="button" id="closeSuppressionsBtn" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+        <table class="data-table">
+          <thead><tr><th>Phone</th><th>Reason</th><th>Detail</th><th>Added (IST)</th><th>Action</th></tr></thead>
+          <tbody id="suppressionsTbody"><tr><td colspan="5" class="empty-cell">No suppressed numbers.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- CONNECTION STATUS MODAL (MINIMAL — NO IDS/TOKENS) -->
   <div id="connectionModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -1175,7 +1238,7 @@
   <script>
     (() => {
       // Backend API endpoint
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyBcp2ODYJFuIZveNjI8QkYLq7GdLbNaOy3TdqUIWU403y7EF_OETGD2h77TOjsiSP-/exec";
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxIYK8r-bQlx81UW61lvv6Uy7HtKNoXtBR4eARh1Dvn01MsWZuxoayl0ok9lbQkkF2v/exec";
       const SESSION_KEY = "wacs_pages_session_token";
       const LAST_USER_KEY = "wacs_pages_last_user";
       const EMOJIS = ["🎉","🔥","✨","💥","🛍️","🎁","📣","⚡","🏷️","✅","👉","📞","💬","⏰","🚀","💎","❤️","⭐"];
@@ -1303,6 +1366,8 @@
 
       function clearSessionAndShowLogin(errMsg = "") {
         state.sessionToken = "";
+        state.reportToken = "";
+        state.webhookBaseUrl = "";
         state.user = null;
         state.activeJob = null;
         state.lastJob = null;
@@ -1314,9 +1379,11 @@
         state.pickerSelected.clear();
         state.libSelected.clear();
         localStorage.removeItem(SESSION_KEY);
+        document.documentElement.classList.remove("auth-checking");
         stopPolling();
         $("connectionModal").classList.add("hidden");
         $("contactModal").classList.add("hidden");
+        $("suppressionsModal").classList.add("hidden");
         $("appShell").classList.add("hidden");
         $("loginView").classList.remove("hidden");
         $("loginPassword").value = "";
@@ -1371,11 +1438,14 @@
       }
       ["execWorker", "execWebapp"].forEach(id => $(id).addEventListener("change", updateLaunchSummary));
 
-      function enterApp(user, token, activeJob, lastJob, workerStatus) {
+      function enterApp(user, token, activeJob, lastJob, workerStatus, reportToken, webhookBaseUrl) {
         state.sessionToken = token;
+        state.reportToken = reportToken || "";
+        state.webhookBaseUrl = (webhookBaseUrl || "").replace(/\/+$/, "");
         state.user = user;
         localStorage.setItem(SESSION_KEY, token);
         localStorage.setItem(LAST_USER_KEY, user.username || "");
+        document.documentElement.classList.remove("auth-checking");
         $("loginView").classList.add("hidden");
         $("appShell").classList.remove("hidden");
         $("currentUserName").textContent = user.username || "User";
@@ -1421,7 +1491,7 @@
             try { navigator.credentials.store(new PasswordCredential({ id: username, password, name: username })).catch(() => {}); } catch (_) {}
           }
           $("loginPassword").value = "";
-          enterApp(res.data.user, res.data.session_token, res.data.active_job, res.data.last_job, res.data.worker_status);
+          enterApp(res.data.user, res.data.session_token, res.data.active_job, res.data.last_job, res.data.worker_status, res.data.report_token, res.data.webhook_base_url);
           showToast(`Signed in as ${res.data.user.username}.`, "ok");
         } catch (err) {
           $("loginPassword").value = "";
@@ -2599,44 +2669,90 @@
       }
 
       // ---- Background Campaign Lifecycle & Polling ----
+      const DISMISSED_JOB_KEY = "wacs_dismissed_job_id";
+
+      function resetTrackerToIdle() {
+        const pill = $("headerStatusPill"), pillTxt = $("headerStatusText");
+        pill.className = "status-pill status-idle"; pillTxt.textContent = "Idle";
+        $("approvalBadge").className = "badge badge-neutral"; $("approvalBadge").textContent = "Idle";
+        document.querySelectorAll("#phaseStepper .step").forEach((s) => { s.className = "step"; });
+        $("trackTemplateName").textContent = "—";
+        const eng = $("trackEngine"); eng.className = "badge badge-neutral"; eng.textContent = "—";
+        $("trackChecks").textContent = "0";
+        $("trackLastTick").textContent = "";
+        $("trackRefundRow").classList.add("hidden");
+        $("trackRefundCount").textContent = "0";
+        $("progressFill").style.width = "0%";
+        $("progressCounts").textContent = "0 / 0 processed";
+        $("progressDetail").textContent = "";
+        $("trackerError").classList.add("hidden");
+        $("trackerError").textContent = "";
+        $("lastRunNotice").classList.add("hidden");
+        $("clearTrackerBtn").classList.add("hidden");
+        $("activityLog").innerHTML = '<div class="log-empty">No active campaign. Live updates will appear here once you submit.</div>';
+      }
+
+      function dismissLastRunStatus() {
+        if (state.lastJob && state.lastJob.id) {
+          try { localStorage.setItem(DISMISSED_JOB_KEY, state.lastJob.id); } catch (_) {}
+        }
+        resetTrackerToIdle();
+      }
+
       function renderJobStatus(activeJob, lastJob) {
+        const prevActiveId = state.activeJob ? state.activeJob.id : "";
         state.activeJob = activeJob || null;
         state.lastJob = lastJob || null;
-        const job = activeJob || lastJob;
         const running = Boolean(activeJob);
 
         $("startCampaignBtn").disabled = running;
         $("checkNowBtn").disabled = !running || activeJob.phase !== "awaiting_approval";
         $("cancelCampaignBtn").disabled = !running;
 
-        const pill = $("headerStatusPill"), pillTxt = $("headerStatusText");
-        if (!job) {
-          pill.className = "status-pill status-idle"; pillTxt.textContent = "Idle";
-          $("approvalBadge").className = "badge badge-neutral"; $("approvalBadge").textContent = "Idle";
+        // If no active campaign and user previously dismissed this finished campaign, stay cleanly Idle
+        let dismissedId = "";
+        try { dismissedId = localStorage.getItem(DISMISSED_JOB_KEY) || ""; } catch (_) {}
+        if (!running && (!lastJob || (lastJob.id && lastJob.id === dismissedId))) {
+          resetTrackerToIdle();
+          stopPolling();
           return;
         }
+
+        // Notify once when a watched active campaign finishes
+        if (!running && prevActiveId && lastJob && lastJob.id === prevActiveId) {
+          showToast(`Campaign #${lastJob.id} finished (${lastJob.phase || "done"}).`, lastJob.phase === "completed" ? "ok" : "info");
+        }
+
+        const job = activeJob || lastJob;
+        const pill = $("headerStatusPill"), pillTxt = $("headerStatusText");
         const ph = job.phase || "idle";
         const ap = job.approval_status || "—";
+        const ab = $("approvalBadge");
+
         if (running) {
           pill.className = "status-pill status-active";
           pillTxt.textContent = ph === "awaiting_approval" ? `Approval: ${ap}` : ph.replace("_", " ");
-        } else if (ph === "completed") {
-          pill.className = "status-pill status-ok"; pillTxt.textContent = "Completed";
-        } else if (ph === "rejected" || ph === "error") {
-          pill.className = "status-pill status-error"; pillTxt.textContent = ph;
+          ab.className = `badge ${ap==="APPROVED"?"badge-green":["REJECTED","PAUSED","DISABLED","NOT_FOUND"].includes(ap)?"badge-red":["PENDING","CHECKING"].includes(ap)?"badge-amber":"badge-neutral"}`;
+          ab.textContent = ap;
+          $("lastRunNotice").classList.add("hidden");
+          $("clearTrackerBtn").classList.add("hidden");
         } else {
-          pill.className = "status-pill status-idle"; pillTxt.textContent = ph;
+          const pretty = ph === "stopped_by_admin" ? "Stopped by Admin" : ph.charAt(0).toUpperCase() + ph.slice(1);
+          pill.className = `status-pill ${ph === "completed" ? "status-ok" : (ph === "rejected" || ph === "error") ? "status-error" : "status-idle"}`;
+          pillTxt.textContent = ph === "completed" ? "Idle" : pretty;
+          ab.className = `badge ${ph === "completed" ? "badge-green" : ["rejected","error","cancelled","stopped_by_admin"].includes(ph) ? "badge-red" : "badge-neutral"}`;
+          ab.textContent = `Last: ${pretty}`;
+          const finishedStr = job.finished_at ? ` at ${formatIstDateTime(job.finished_at)}` : "";
+          $("lastRunNoticeText").textContent = `Previous campaign #${job.id} (${pretty})${finishedStr}.`;
+          $("lastRunNotice").classList.remove("hidden");
+          $("clearTrackerBtn").classList.remove("hidden");
         }
-
-        const ab = $("approvalBadge");
-        ab.className = `badge ${ap==="APPROVED"?"badge-green":["REJECTED","PAUSED","DISABLED","NOT_FOUND"].includes(ap)?"badge-red":["PENDING","CHECKING"].includes(ap)?"badge-amber":"badge-neutral"}`;
-        ab.textContent = ap;
 
         const idx = PHASE_ORDER.indexOf(ph);
         document.querySelectorAll("#phaseStepper .step").forEach((s, i) => {
           s.className = "step";
           if (ph === "completed") s.classList.add("done");
-          else if (ph === "rejected" || ph === "error") { if (i < Math.max(idx, 2)) s.classList.add("done"); else if (i === Math.max(idx, 2)) s.classList.add("error"); }
+          else if (ph === "rejected" || ph === "error" || ph === "cancelled" || ph === "stopped_by_admin") { if (i < Math.max(idx, 2)) s.classList.add("done"); else if (i === Math.max(idx, 2)) s.classList.add("error"); }
           else if (idx !== -1) { if (i < idx) s.classList.add("done"); else if (i === idx) s.classList.add("active"); }
         });
 
@@ -2665,6 +2781,9 @@
 
         if (!running) stopPolling();
       }
+
+      $("clearTrackerBtn").addEventListener("click", dismissLastRunStatus);
+      $("dismissLastRunBtn").addEventListener("click", dismissLastRunStatus);
 
       async function refreshStatus() {
         if (!state.sessionToken || state.loadingStatus) return;
@@ -2723,6 +2842,7 @@
         $("launchBalanceError").classList.add("hidden");
         try {
           const res = await gasCall("start_campaign", payload);
+          try { localStorage.removeItem(DISMISSED_JOB_KEY); } catch (_) {}
           updateBalanceUI(res.data.message_balance);
           if (res.data.worker_status) updateWorkerStatusUI(res.data.worker_status, false);
           renderJobStatus(res.data.active_job, state.lastJob);
@@ -2762,7 +2882,7 @@
         } catch (err) { showToast(err.message, "err"); }
       });
 
-      // ---- Delivery Reports ----
+      // ---- Delivery Reports (Live Cloudflare Worker + D1, with fallback) ----
       function getFilteredReportRows() {
         const q = $("reportSearch").value.trim().toLowerCase();
         const st = $("reportStatusFilter").value;
@@ -2778,13 +2898,74 @@
         if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="empty-cell">No matching records.</td></tr>'; return; }
         body.innerHTML = rows.slice(0, 500).map(r => {
           const st = (r.delivery_status || "").toLowerCase();
-          const cls = st==="sent"?"badge-green":st==="failed"?"badge-red":st==="refunded"?"badge-blue":"badge-amber";
+          const cls = st==="read"?"badge-green":st==="delivered"?"badge-blue":st==="sent"?"badge-neutral":st==="failed"?"badge-red":st==="refunded"?"badge-blue":"badge-amber";
           return `<tr><td><code>${escHtml(r.phone||"—")}</code></td><td>${escHtml(r.template_name||"—")}</td><td><span class="badge ${cls}">${escHtml(st||"unknown")}</span></td><td><code>${escHtml(r.campaign_id||"")}</code></td><td><code>${escHtml((r.message_id||"").slice(0,20))}</code></td><td>${escHtml((r.error_message||"").slice(0,48))}</td><td>${escHtml(formatIstDateTime(r.updated_at))}</td></tr>`;
+        }).join("");
+      }
+      function renderClicksTable(links) {
+        const body = $("clicksTableBody");
+        if (!links || !links.length) {
+          body.innerHTML = '<tr><td colspan="6" class="empty-cell">No tracked links yet. New templates automatically track Menu/Offer clicks.</td></tr>';
+          return;
+        }
+        body.innerHTML = links.map(l => {
+          const shortUrl = state.webhookBaseUrl ? `${state.webhookBaseUrl}/go/${l.code}` : `/go/${l.code}`;
+          return `<tr><td><code>${escHtml(l.campaign_id||"")}</code></td><td class="cell-truncate">${escHtml(l.template_name||"—")}</td><td><code>${escHtml(shortUrl)}</code></td><td class="cell-truncate" title="${escHtml(l.target_url||"")}">${escHtml(l.target_url||"—")}</td><td><strong class="text-blue">${Number(l.click_count||0).toLocaleString()}</strong></td><td>${l.last_clicked_at ? escHtml(formatIstDateTime(l.last_clicked_at)) : "—"}</td></tr>`;
         }).join("");
       }
       async function loadReports() {
         const from = $("reportFromDate").value, to = $("reportToDate").value;
         $("clearReportDatesBtn").disabled = !from && !to;
+        const badge = $("liveTrackingBadge");
+
+        // Primary path: direct live query from Cloudflare Worker + D1 (0 Apps Script calls!)
+        if (state.reportToken && state.webhookBaseUrl) {
+          try {
+            const qs = new URLSearchParams();
+            if (from) qs.set("from_date", from);
+            if (to) qs.set("to_date", to);
+            const resp = await fetch(`${state.webhookBaseUrl}/api/reports?${qs.toString()}`, {
+              method: "GET",
+              headers: { Authorization: `Bearer ${state.reportToken}` },
+            });
+            const data = await resp.json();
+            if (resp.ok && data && data.success) {
+              const d = data.data || {};
+              state.reportRows = Array.isArray(d.rows) ? d.rows : [];
+              const c = d.counts || {};
+              const f = d.funnel || {};
+              const tot = Number(c.total) || 0;
+              const pct = (n) => tot ? `${Math.round((n / tot) * 100)}%` : "";
+              $("mTotal").textContent = tot.toLocaleString();
+              $("mSent").textContent = (f.sent ?? c.sent ?? 0).toLocaleString();
+              $("mSentPct").textContent = pct(f.sent ?? c.sent ?? 0);
+              $("mDelivered").textContent = (f.delivered ?? c.delivered ?? 0).toLocaleString();
+              $("mDeliveredPct").textContent = pct(f.delivered ?? c.delivered ?? 0);
+              $("mRead").textContent = (f.read ?? c.read ?? 0).toLocaleString();
+              $("mReadPct").textContent = pct(f.read ?? c.read ?? 0);
+              $("mFailed").textContent = (c.failed || 0).toLocaleString();
+              $("mQueuedNote").textContent = "";
+              $("mClicks").textContent = (f.clicks || 0).toLocaleString();
+              $("mClicksNote").textContent = (d.links && d.links.length) ? `${d.links.length} link(s)` : "";
+              badge.className = "badge badge-green";
+              badge.textContent = "Live Tracking Active";
+              $("toggleClicksBtn").classList.remove("hidden");
+              $("openSuppressionsBtn").classList.remove("hidden");
+              $("openSuppressionsBtn").textContent = `Suppressed (${Number(d.suppressions_count || 0)})`;
+              renderClicksTable(d.links || []);
+              renderReportTable();
+              return;
+            }
+          } catch (_) {
+            // Fall through smoothly to standard logs if unreachable
+          }
+        }
+
+        // Fallback path: standard campaign logs from backend
+        badge.className = "badge badge-neutral";
+        badge.textContent = "Standard Logs";
+        $("toggleClicksBtn").classList.add("hidden");
+        $("openSuppressionsBtn").classList.add("hidden");
         try {
           const res = await gasCall("get_reports", {
             latest: $("latestOnlyToggle").checked,
@@ -2793,14 +2974,66 @@
           });
           state.reportRows = res.data.rows || [];
           const c = res.data.counts || {};
-          $("mTotal").textContent = c.total || 0;
-          $("mSent").textContent = c.sent || 0;
-          $("mFailed").textContent = c.failed || 0;
-          $("mQueued").textContent = c.queued || 0;
-          $("mRefunded").textContent = c.refunded || 0;
+          $("mTotal").textContent = (c.total || 0).toLocaleString();
+          $("mSent").textContent = (c.sent || 0).toLocaleString();
+          $("mSentPct").textContent = "";
+          $("mDelivered").textContent = "—";
+          $("mDeliveredPct").textContent = "";
+          $("mRead").textContent = "—";
+          $("mReadPct").textContent = "";
+          $("mFailed").textContent = (c.failed || 0).toLocaleString();
+          $("mQueuedNote").textContent = c.queued ? `${c.queued} queued` : (c.refunded ? `${c.refunded} refunded` : "");
+          $("mClicks").textContent = "—";
+          $("mClicksNote").textContent = "";
           renderReportTable();
         } catch (err) { showToast(err.message, "err"); }
       }
+      $("toggleClicksBtn").addEventListener("click", () => $("clicksPanel").classList.toggle("hidden"));
+      $("closeClicksBtn").addEventListener("click", () => $("clicksPanel").classList.add("hidden"));
+      async function openSuppressionsModal() {
+        if (!state.reportToken || !state.webhookBaseUrl) return;
+        $("suppressionsModal").classList.remove("hidden");
+        const tbody = $("suppressionsTbody");
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Loading…</td></tr>';
+        try {
+          const resp = await fetch(`${state.webhookBaseUrl}/api/suppressions`, {
+            headers: { Authorization: `Bearer ${state.reportToken}` },
+          });
+          const data = await resp.json();
+          const list = (data && data.data && Array.isArray(data.data.suppressions)) ? data.data.suppressions : [];
+          if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No suppressed numbers yet.</td></tr>';
+            return;
+          }
+          tbody.innerHTML = list.map(s => {
+            const cls = s.reason === "opt_out" ? "badge-amber" : "badge-red";
+            const lbl = s.reason === "opt_out" ? "Opt-Out (STOP)" : "Undeliverable";
+            return `<tr><td><code>${escHtml(s.phone)}</code></td><td><span class="badge ${cls}">${escHtml(lbl)}</span></td><td class="cell-truncate" title="${escHtml(s.detail||"")}">${escHtml(s.detail||"—")}</td><td>${escHtml(formatIstDateTime(s.created_at))}</td><td><button type="button" class="btn btn-ghost btn-xs sup-rem-btn" data-phone="${escHtml(s.phone)}">Remove</button></td></tr>`;
+          }).join("");
+          tbody.querySelectorAll(".sup-rem-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              const phone = btn.dataset.phone;
+              if (!confirm(`Remove ${phone} from your suppression list?`)) return;
+              try {
+                await fetch(`${state.webhookBaseUrl}/api/suppressions/remove`, {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${state.reportToken}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({ phone }),
+                });
+                showToast(`Removed ${phone}.`, "ok");
+                openSuppressionsModal();
+                loadReports();
+              } catch (err) { showToast("Could not remove number.", "err"); }
+            });
+          });
+        } catch (_) {
+          tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Unable to load suppressions right now.</td></tr>';
+        }
+      }
+      $("openSuppressionsBtn").addEventListener("click", openSuppressionsModal);
+      $("closeSuppressionsBtn").addEventListener("click", () => $("suppressionsModal").classList.add("hidden"));
+      $("suppressionsModal").addEventListener("click", (e) => { if (e.target === $("suppressionsModal")) $("suppressionsModal").classList.add("hidden"); });
+
       $("refreshReportBtn").addEventListener("click", loadReports);
       $("latestOnlyToggle").addEventListener("change", loadReports);
       $("reportFromDate").addEventListener("change", loadReports);
@@ -2812,8 +3045,8 @@
         const rows = getFilteredReportRows();
         if (!rows.length) { showToast("No rows to download.", "err"); return; }
         const esc = v => { const s = String(v??""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; };
-        const hdr = ["timestamp_ist","campaign_id","event","template_name","phone","delivery_status","message_id","error_message"];
-        const csv = [hdr.join(","), ...rows.map(r => [formatIstDateTime(r.updated_at), r.campaign_id, r.event, r.template_name, r.phone, r.delivery_status, r.message_id, r.error_message].map(esc).join(","))].join("\n") + "\n";
+        const hdr = ["timestamp_ist","campaign_id","template_name","phone","delivery_status","delivered_at","read_at","message_id","error_message"];
+        const csv = [hdr.join(","), ...rows.map(r => [formatIstDateTime(r.updated_at), r.campaign_id, r.template_name, r.phone, r.delivery_status, formatIstDateTime(r.delivered_at), formatIstDateTime(r.read_at), r.message_id, r.error_message].map(esc).join(","))].join("\n") + "\n";
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
         a.download = "delivery_report.csv"; a.click(); URL.revokeObjectURL(a.href);
       });
@@ -2828,8 +3061,9 @@
         state.sessionToken = savedToken;
         try {
           const res = await gasCall("me", {});
-          enterApp(res.data.user, savedToken, res.data.active_job, res.data.last_job, res.data.worker_status);
+          enterApp(res.data.user, savedToken, res.data.active_job, res.data.last_job, res.data.worker_status, res.data.report_token, res.data.webhook_base_url);
         } catch (err) {
+          document.documentElement.classList.remove("auth-checking");
           // Only drop the saved token if the server explicitly rejected it as unauthorized
           if (err && err.data && err.data.unauthorized) {
             clearSessionAndShowLogin("");
