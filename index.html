@@ -845,7 +845,14 @@
                     <input type="radio" name="execEngine" id="execWorker" value="worker" style="margin-top:0;" />
                     <div>
                       <strong>Local Worker</strong> <span class="badge badge-green" style="font-size:10px;">Fast</span>
-                      <div class="muted small" style="margin:0;">No daily send limit • ideal for large batches</div>
+                      <div class="muted small" style="margin:0;">PC runner • no daily send limit</div>
+                    </div>
+                  </label>
+                  <label class="consent-row" for="execGithub" id="execGithubLabel" style="align-items:center;">
+                    <input type="radio" name="execEngine" id="execGithub" value="github" style="margin-top:0;" />
+                    <div>
+                      <strong>Cloud Turbo</strong> <span class="badge badge-blue" style="font-size:10px;">On-Demand</span>
+                      <div class="muted small" style="margin:0;">No PC needed • high-speed bulk sender</div>
                     </div>
                   </label>
                   <label class="consent-row" for="execWebapp" style="align-items:center;">
@@ -1421,9 +1428,16 @@
         state.workerStatus = snap;
         const badge = $("workerStatusBadge");
         const wRadio = $("execWorker");
+        const gRadio = $("execGithub");
         const cRadio = $("execWebapp");
         const wLabel = $("execWorkerLabel");
+        const gLabel = $("execGithubLabel");
         const hint = $("workerMetaHint");
+        const turboReady = Boolean(snap.cloud_turbo_available);
+
+        gRadio.disabled = !turboReady;
+        gLabel.style.opacity = turboReady ? "1" : "0.5";
+
         if (snap.online) {
           const oc = Number(snap.online_count) || 1;
           const ic = Number(snap.idle_count) || 0;
@@ -1440,18 +1454,23 @@
             : `${snap.hostname || snap.worker_id || "Worker"} active • last seen ${formatIstTime(snap.last_heartbeat_at)} IST`;
           if (autoSelect) wRadio.checked = true;
         } else {
-          badge.className = "badge badge-neutral";
-          badge.textContent = "Local Worker: Offline";
+          badge.className = turboReady ? "badge badge-blue" : "badge badge-neutral";
+          badge.textContent = turboReady ? "Cloud Turbo Ready" : "Local Worker: Offline";
           wRadio.disabled = true;
           wLabel.style.opacity = "0.55";
-          cRadio.checked = true;
-          hint.textContent = snap.last_heartbeat_at
-            ? `Last seen ${formatIstDateTime(snap.last_heartbeat_at)} — using Cloud Background`
-            : "Start a local worker for faster bulk sends, or use Cloud Background";
+          if (autoSelect || wRadio.checked) {
+            if (turboReady) gRadio.checked = true;
+            else cRadio.checked = true;
+          }
+          hint.textContent = turboReady
+            ? "On-demand Cloud Turbo active • no PC required"
+            : (snap.last_heartbeat_at
+                ? `Last seen ${formatIstDateTime(snap.last_heartbeat_at)} — using Cloud Background`
+                : "Start a local worker for faster bulk sends, or use Cloud Background");
         }
         updateLaunchSummary();
       }
-      ["execWorker", "execWebapp"].forEach(id => $(id).addEventListener("change", updateLaunchSummary));
+      ["execWorker", "execGithub", "execWebapp"].forEach(id => $(id).addEventListener("change", updateLaunchSummary));
 
       function enterApp(user, token, activeJob, lastJob, workerStatus, reportToken, webhookBaseUrl) {
         state.sessionToken = token;
@@ -3080,7 +3099,7 @@
 
       function updateLaunchSummary() {
         const el = $("launchSummary"), errEl = $("launchBalanceError"), cloudWarn = $("cloudLargeWarn");
-        const usingCloud = !$("execWorker").checked || $("execWorker").disabled;
+        const usingCloud = (!$("execWorker").checked || $("execWorker").disabled) && (!$("execGithub").checked || $("execGithub").disabled);
         const count = state.contactsConfirmed ? state.confirmedPhones.length : 0;
         cloudWarn.classList.toggle("hidden", !(usingCloud && count > 5000));
         if (state.contactsConfirmed) {
@@ -3189,6 +3208,7 @@
         $("trackTemplateName").textContent = job.template_name || "—";
         const eng = $("trackEngine");
         if (job.executor === "worker") { eng.className = "badge badge-blue"; eng.textContent = job.worker_id ? `Local Worker • ${job.worker_id}` : "Local Worker"; }
+        else if (job.executor === "github") { eng.className = "badge badge-blue"; eng.textContent = "Cloud Turbo"; }
         else { eng.className = "badge badge-neutral"; eng.textContent = "Cloud Background"; }
         $("trackChecks").textContent = String(job.checks_done || 0);
         $("trackLastTick").textContent = job.updated_at ? `• updated ${formatIstTime(job.updated_at)} IST` : "";
@@ -3242,7 +3262,9 @@
         if (!state.localImage) { showToast("Upload a local JPEG/PNG image first.", "err"); return; }
         if (!$("optInCheck").checked) { showToast("Confirm recipient opt-in consent.", "err"); return; }
 
-        const selectedExec = ($("execWorker").checked && !$("execWorker").disabled) ? "worker" : "webapp";
+        const selectedExec = ($("execWorker").checked && !$("execWorker").disabled)
+          ? "worker"
+          : (($("execGithub").checked && !$("execGithub").disabled) ? "github" : "webapp");
         const payload = {
           mode: state.mode,
           executor: selectedExec,
