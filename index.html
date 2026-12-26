@@ -660,6 +660,7 @@
 
                 <div id="savedEmptyState" class="inline-alert inline-alert-info" style="margin-top:0;margin-bottom:10px;">
                   No contacts saved under your profile yet. Go to <strong>My Contacts</strong> to upload a reusable list, or switch to <strong>Upload CSV</strong> for a one-time send.
+                  <button type="button" id="migrateLegacyContactsBtn" class="link-btn hidden" style="margin-left:8px;">Sync previous contacts →</button>
                 </div>
 
                 <div id="savedFilterWrap" class="hidden">
@@ -704,8 +705,8 @@
 
                     <div class="grid-2 mt-8">
                       <div class="field mb-0">
-                        <label for="fSearch">Search phone, name, tag, notes, or seq</label>
-                        <input id="fSearch" type="search" placeholder="Search contacts..." />
+                        <label for="fSearch">Search (#seq, phone prefix, or press Enter for name)</label>
+                        <input id="fSearch" type="search" placeholder="#12, 9876…, or name + Enter" />
                       </div>
                       <div class="field mb-0">
                         <label for="fManualSpec">Select by Seq ranges or phone numbers</label>
@@ -1001,7 +1002,7 @@
           </div>
 
           <div class="filter-grid-3" style="margin-bottom:12px;">
-            <input id="libSearch" type="search" placeholder="Search phone, name, tag, notes, or seq..." />
+            <input id="libSearch" type="search" placeholder="#12, 9876… prefix, or name + Enter" />
             <select id="libTagFilter"><option value="">All tags</option></select>
             <select id="libHistoryFilter">
               <option value="">All campaign history</option>
@@ -1268,16 +1269,30 @@
         confirmedSource: "csv_upload",
         confirmedFilterSummary: "",
         // Saved contact library
+        useD1Contacts: false,
         savedContacts: [],
         savedTags: [],
         savedStats: { total: 0, never_sent: 0, sent_7d: 0, sent_30d: 0, tag_count: 0 },
         contactsLoaded: false,
         pickerSelected: new Set(),
+        pickerSelectedPhones: new Map(),
+        pickerPageRows: [],
+        pickerFirstSeq: 0,
+        pickerLastSeq: 0,
+        pickerHasNext: false,
+        pickerHasPrev: false,
         pickerPage: 1,
         libSelected: new Set(),
+        libPageRows: [],
+        libFirstSeq: 0,
+        libLastSeq: 0,
+        libHasNext: false,
+        libHasPrev: false,
         libPage: 1,
         libImport: null,
         editingContactSeq: null,
+        d1PickerSearchTimer: null,
+        d1LibSearchTimer: null,
         // Batch history
         batches: [],
         batchSummary: { total_batches: 0, total_sent: 0, total_failed: 0, covered_ranges: "", unique_seq_processed: 0, last_seq_used: 0, max_contact_seq: 0, suggested_next_seq: 0 },
@@ -1779,10 +1794,154 @@
         }));
       }
 
+      async function d1ContactsFetch(path, options = {}) {
+        if (!state.reportToken || !state.webhookBaseUrl) throw new Error("Fast contacts unavailable.");
+        const headers = Object.assign({ Authorization: `Bearer ${state.reportToken}` }, options.headers || {});
+        const resp = await fetch(`${state.webhookBaseUrl}${path}`, Object.assign({}, options, { headers }));
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data || !data.success) {
+          throw new Error((data && data.message) || `Request failed (HTTP ${resp.status})`);
+        }
+        return data;
+      }
+
+      function applyD1MetaUI(meta) {
+        if (!meta) return;
+        const tot = Number(meta.total_count) || 0;
+        const never = Number(meta.never_sent_count) || 0;
+        const tags = Array.isArray(meta.tags) ? meta.tags : [];
+        state.savedTags = tags;
+        state.savedStats = { total: tot, never_sent: never, sent_7d: null, sent_30d: null, tag_count: tags.length };
+        const fillTags = (selId) => {
+          const sel = $(selId), prev = sel.value;
+          sel.innerHTML = '<option value="">All tags</option>' + tags.map(t => `<option value="${escHtml(t)}">${escHtml(t)}</option>`).join("");
+          if (tags.includes(prev)) sel.value = prev;
+        };
+        fillTags("fTag"); fillTags("libTagFilter");
+        $("cTotal").textContent = tot.toLocaleString();
+        $("cNever").textContent = never.toLocaleString();
+        $("cSent7").textContent = "—";
+        $("cSent30").textContent = Math.max(0, tot - never).toLocaleString();
+        $("cTags").textContent = tags.length.toLocaleString();
+        const sentLbl = $("cSent30").parentElement?.querySelector(".metric-label");
+        if (sentLbl) sentLbl.textContent = "Sent Before";
+        $("pStatTotal").textContent = tot.toLocaleString();
+        $("pStatNever").textContent = never.toLocaleString();
+        const has = tot > 0;
+        $("savedEmptyState").classList.toggle("hidden", has);
+        $("savedFilterWrap").classList.toggle("hidden", !has);
+        if (!has) $("migrateLegacyContactsBtn").classList.remove("hidden");
+      }
+
+      function buildPickerQueryParams(dir = "reset") {
+        const qs = new URLSearchParams();
+        qs.set("limit", String(PAGE_SIZE));
+        const notDaysRaw = $("fNotSentDays").value.trim();
+        if (notDaysRaw !== "" && Number(notDaysRaw) > 0) qs.set("not_sent_days", notDaysRaw);
+        const sf = $("fSeqFrom").value.trim(), st = $("fSeqTo").value.trim();
+        if (sf) qs.set("seq_from", sf);
+        if (st) qs.set("seq_to", st);
+        const tag = $("fTag").value;
+        if (tag) qs.set("tag", tag);
+        const hist = $("fCampaignCount").value;
+        if (hist) qs.set("history", hist);
+        const q = $("fSearch").value.trim();
+        if (q) qs.set("q", q);
+        if (dir === "next" && state.pickerLastSeq > 0) qs.set("after_seq", String(state.pickerLastSeq));
+        else if (dir === "prev" && state.pickerFirstSeq > 0) qs.set("before_seq", String(state.pickerFirstSeq));
+        return qs;
+      }
+
+      function buildLibQueryParams(dir = "reset") {
+        const qs = new URLSearchParams();
+        qs.set("limit", String(PAGE_SIZE));
+        const tag = $("libTagFilter").value;
+        if (tag) qs.set("tag", tag);
+        const hf = $("libHistoryFilter").value;
+        if (hf) qs.set("history", hf);
+        const q = $("libSearch").value.trim();
+        if (q) qs.set("q", q);
+        if (dir === "next" && state.libLastSeq > 0) qs.set("after_seq", String(state.libLastSeq));
+        else if (dir === "prev" && state.libFirstSeq > 0) qs.set("before_seq", String(state.libFirstSeq));
+        return qs;
+      }
+
+      async function fetchD1PickerPage(dir = "reset", includeMeta = false) {
+        const qs = buildPickerQueryParams(dir);
+        if (includeMeta) qs.set("include_meta", "1");
+        const res = await d1ContactsFetch(`/api/contacts?${qs.toString()}`);
+        const d = res.data || {};
+        state.pickerPageRows = expandCompactRows(d.rows_compact || []);
+        state.pickerFirstSeq = Number(d.first_seq) || 0;
+        state.pickerLastSeq = Number(d.last_seq) || 0;
+        state.pickerHasNext = Boolean(d.has_next);
+        state.pickerHasPrev = Boolean(d.has_prev);
+        if (dir === "reset") state.pickerPage = 1;
+        else if (dir === "next") state.pickerPage++;
+        else if (dir === "prev") state.pickerPage = Math.max(1, state.pickerPage - 1);
+        if (d.meta) applyD1MetaUI(d.meta);
+        renderPickerTable();
+      }
+
+      async function fetchD1LibPage(dir = "reset", includeMeta = false) {
+        const qs = buildLibQueryParams(dir);
+        if (includeMeta) qs.set("include_meta", "1");
+        const res = await d1ContactsFetch(`/api/contacts?${qs.toString()}`);
+        const d = res.data || {};
+        state.libPageRows = expandCompactRows(d.rows_compact || []);
+        state.libFirstSeq = Number(d.first_seq) || 0;
+        state.libLastSeq = Number(d.last_seq) || 0;
+        state.libHasNext = Boolean(d.has_next);
+        state.libHasPrev = Boolean(d.has_prev);
+        if (dir === "reset") state.libPage = 1;
+        else if (dir === "next") state.libPage++;
+        else if (dir === "prev") state.libPage = Math.max(1, state.libPage - 1);
+        if (d.meta) applyD1MetaUI(d.meta);
+        renderLibraryTable();
+      }
+
       async function loadSavedContacts(includeHistory = false, autoPickSource = false) {
         if (state.loadingContacts) return;
         state.loadingContacts = true;
         try {
+          // Primary path: near-instant D1 contacts (1-row meta + keyset page 1, 0 backend calls!)
+          if (state.reportToken && state.webhookBaseUrl) {
+            try {
+              const pQs = buildPickerQueryParams("reset");
+              pQs.set("include_meta", "1");
+              const res = await d1ContactsFetch(`/api/contacts?${pQs.toString()}`);
+              const d = res.data || {};
+              state.useD1Contacts = true;
+              state.contactsLoaded = true;
+              state.pickerPageRows = expandCompactRows(d.rows_compact || []);
+              state.pickerFirstSeq = Number(d.first_seq) || 0;
+              state.pickerLastSeq = Number(d.last_seq) || 0;
+              state.pickerHasNext = Boolean(d.has_next);
+              state.pickerHasPrev = Boolean(d.has_prev);
+              state.pickerPage = 1;
+              // Mirror page 1 into library immediately (saves an extra read on initial load!)
+              if (!$("libSearch").value.trim() && !$("libTagFilter").value && !$("libHistoryFilter").value) {
+                state.libPageRows = state.pickerPageRows.slice();
+                state.libFirstSeq = state.pickerFirstSeq;
+                state.libLastSeq = state.pickerLastSeq;
+                state.libHasNext = state.pickerHasNext;
+                state.libHasPrev = false;
+                state.libPage = 1;
+              } else {
+                await fetchD1LibPage("reset", false);
+              }
+              applyD1MetaUI(d.meta);
+              if (autoPickSource && !(Number(d.meta && d.meta.total_count) > 0)) setRecipientSource("csv");
+              renderPickerTable();
+              renderLibraryTable();
+              if (includeHistory) loadBatchHistory();
+              return;
+            } catch (_) {
+              state.useD1Contacts = false;
+            }
+          }
+
+          // Fallback path: backend sharded contact files
           const allContacts = [];
           let shardIdx = 0;
           let hasMore = true;
@@ -1805,7 +1964,6 @@
             hasMore = Boolean(d.has_more) && shardIdx < 32; // hard safety cap
             if (shardIdx === 0 && d.batch_history) firstBatchHistory = d.batch_history;
 
-            // Stream progressive UI update while remaining shards load
             if (hasMore) {
               const msg = `Loading contacts… ${allContacts.length.toLocaleString()} / ${totalExpected.toLocaleString()}`;
               $("pickerPageInfo").textContent = msg;
@@ -1840,6 +1998,17 @@
         }
       }
 
+      $("migrateLegacyContactsBtn").addEventListener("click", async () => {
+        const btn = $("migrateLegacyContactsBtn");
+        btn.disabled = true; btn.textContent = "Syncing…";
+        try {
+          const res = await gasCall("migrate_contacts_to_d1", {});
+          showToast(res.message || "Contacts synced.", "ok");
+          await loadSavedContacts(true);
+        } catch (err) { showToast(err.message, "err"); }
+        finally { btn.disabled = false; btn.textContent = "Sync previous contacts →"; }
+      });
+
       async function uploadContactsChunked(mode, listName, rawContacts, onProgress) {
         // Pre-validate & deduplicate in browser to cut unnecessary network requests
         const seen = new Set();
@@ -1864,7 +2033,8 @@
           throw new Error("No valid unique phone numbers found to import.");
         }
 
-        const totalChunks = Math.ceil(clean.length / UPLOAD_CHUNK_SIZE);
+        const chunkSize = state.useD1Contacts ? 400 : UPLOAD_CHUNK_SIZE;
+        const totalChunks = Math.ceil(clean.length / chunkSize);
         const uploadId = genUploadId();
         let totalAdded = 0;
         let serverDup = localDup;
@@ -1873,28 +2043,44 @@
         let finalTotal = 0;
 
         for (let cIdx = 0; cIdx < totalChunks; cIdx++) {
-          const start = cIdx * UPLOAD_CHUNK_SIZE;
-          const slice = clean.slice(start, start + UPLOAD_CHUNK_SIZE);
+          const start = cIdx * chunkSize;
+          const slice = clean.slice(start, start + chunkSize);
           const isLast = cIdx === totalChunks - 1;
           if (typeof onProgress === "function") {
             onProgress(cIdx + 1, totalChunks, Math.min(start + slice.length, clean.length), clean.length);
           }
-          const res = await gasCall("upload_contacts", {
-            mode,
-            list_name: listName,
-            upload_id: uploadId,
-            chunk_index: cIdx,
-            is_last: isLast,
-            contacts: slice,
-          });
-          const d = res.data || {};
+          let d = {};
+          if (state.useD1Contacts) {
+            const res = await d1ContactsFetch("/api/contacts/import", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                mode,
+                list_name: listName,
+                upload_id: uploadId,
+                chunk_index: cIdx,
+                is_last: isLast,
+                contacts: slice,
+              }),
+            });
+            d = res.data || {};
+          } else {
+            const res = await gasCall("upload_contacts", {
+              mode,
+              list_name: listName,
+              upload_id: uploadId,
+              chunk_index: cIdx,
+              is_last: isLast,
+              contacts: slice,
+            });
+            d = res.data || {};
+          }
           totalAdded += Number(d.added) || 0;
           serverDup += Number(d.skipped_duplicates) || 0;
           serverBad += Number(d.skipped_invalid) || 0;
           if (d.limit_hit) limitHit = true;
           finalTotal = Number(d.total) || finalTotal;
           if (limitHit && mode === "append" && !isLast) {
-            // Stop sending remaining append chunks once profile hit 20,000 cap
             break;
           }
         }
@@ -1946,21 +2132,31 @@
       }
 
       function renderPickerTable() {
-        const has = state.savedContacts.length > 0;
+        const useD1 = state.useD1Contacts;
+        const has = useD1 ? (state.savedStats.total > 0) : (state.savedContacts.length > 0);
         $("savedEmptyState").classList.toggle("hidden", has);
         $("savedFilterWrap").classList.toggle("hidden", !has);
         if (!has) return;
 
-        const filtered = getPickerFiltered();
-        const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-        if (state.pickerPage > totalPages) state.pickerPage = totalPages;
-        const start = (state.pickerPage - 1) * PAGE_SIZE;
-        const pageRows = filtered.slice(start, start + PAGE_SIZE);
-
-        $("pStatTotal").textContent = state.savedContacts.length;
-        $("pStatMatch").textContent = filtered.length;
-        $("pStatSel").textContent = state.pickerSelected.size;
-        $("pStatNever").textContent = state.savedStats.never_sent;
+        let pageRows, totalMatchLabel, totalPages, startIdx;
+        if (useD1) {
+          pageRows = state.pickerPageRows || [];
+          $("pStatTotal").textContent = state.savedStats.total.toLocaleString();
+          $("pStatMatch").textContent = pageRows.length ? `${pageRows.length}${state.pickerHasNext ? "+" : ""}` : "0";
+          $("pStatSel").textContent = state.pickerSelected.size.toLocaleString();
+          $("pStatNever").textContent = state.savedStats.never_sent.toLocaleString();
+        } else {
+          const filtered = getPickerFiltered();
+          totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+          if (state.pickerPage > totalPages) state.pickerPage = totalPages;
+          startIdx = (state.pickerPage - 1) * PAGE_SIZE;
+          pageRows = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+          totalMatchLabel = filtered.length;
+          $("pStatTotal").textContent = state.savedContacts.length;
+          $("pStatMatch").textContent = filtered.length;
+          $("pStatSel").textContent = state.pickerSelected.size;
+          $("pStatNever").textContent = state.savedStats.never_sent;
+        }
 
         const body = $("pickerTableBody");
         if (!pageRows.length) {
@@ -1972,7 +2168,7 @@
               ? '<span class="badge badge-green">Never</span>'
               : escHtml(formatIstDateTime(c.last_sent_at));
             return `<tr class="${checked ? "row-selected" : ""}">
-              <td class="chk-col"><input type="checkbox" class="picker-chk" data-seq="${c.seq}" ${checked ? "checked" : ""} /></td>
+              <td class="chk-col"><input type="checkbox" class="picker-chk" data-seq="${c.seq}" data-phone="${escHtml(c.phone)}" ${checked ? "checked" : ""} /></td>
               <td><code>#${c.seq}</code></td>
               <td><code>${escHtml(c.phone)}</code></td>
               <td>${escHtml(c.name || "—")}</td>
@@ -1984,7 +2180,13 @@
           body.querySelectorAll(".picker-chk").forEach(chk => {
             chk.addEventListener("change", () => {
               const s = Number(chk.dataset.seq);
-              if (chk.checked) state.pickerSelected.add(s); else state.pickerSelected.delete(s);
+              if (chk.checked) {
+                state.pickerSelected.add(s);
+                if (chk.dataset.phone) state.pickerSelectedPhones.set(s, chk.dataset.phone);
+              } else {
+                state.pickerSelected.delete(s);
+                state.pickerSelectedPhones.delete(s);
+              }
               state.contactsConfirmed = false;
               state.confirmedPhones = [];
               $("contactsConfirmedBadge").className = "badge badge-amber";
@@ -1997,18 +2199,30 @@
 
         const pageAllChecked = pageRows.length > 0 && pageRows.every(r => state.pickerSelected.has(r.seq));
         $("pickerPageCheck").checked = pageAllChecked;
-        $("pickerPageInfo").textContent = filtered.length ? `Showing ${start + 1}–${start + pageRows.length} of ${filtered.length} matching (Page ${state.pickerPage}/${totalPages})` : "0 matching contacts";
-        $("pickerPrevBtn").disabled = state.pickerPage <= 1;
-        $("pickerNextBtn").disabled = state.pickerPage >= totalPages;
+        if (useD1) {
+          $("pickerPageInfo").textContent = pageRows.length
+            ? `Showing ${pageRows.length} row(s) • Page ${state.pickerPage} (Seq #${state.pickerFirstSeq}–#${state.pickerLastSeq})`
+            : "0 matching contacts";
+          $("pickerPrevBtn").disabled = !state.pickerHasPrev;
+          $("pickerNextBtn").disabled = !state.pickerHasNext;
+        } else {
+          $("pickerPageInfo").textContent = totalMatchLabel ? `Showing ${startIdx + 1}–${startIdx + pageRows.length} of ${totalMatchLabel} matching (Page ${state.pickerPage}/${totalPages})` : "0 matching contacts";
+          $("pickerPrevBtn").disabled = state.pickerPage <= 1;
+          $("pickerNextBtn").disabled = state.pickerPage >= totalPages;
+        }
 
         const selArr = Array.from(state.pickerSelected);
-        const selContacts = state.savedContacts.filter(c => state.pickerSelected.has(c.seq));
-        const recentCount = selContacts.filter(c => c.last_sent_at && daysSinceIso(c.last_sent_at) < 7).length;
         const rWarn = $("recentSentWarn");
-        if (recentCount > 0) {
-          rWarn.textContent = `Heads up: ${recentCount} selected contact(s) already received a campaign within the last 7 days.`;
-          rWarn.classList.remove("hidden");
-        } else rWarn.classList.add("hidden");
+        if (!useD1) {
+          const selContacts = state.savedContacts.filter(c => state.pickerSelected.has(c.seq));
+          const recentCount = selContacts.filter(c => c.last_sent_at && daysSinceIso(c.last_sent_at) < 7).length;
+          if (recentCount > 0) {
+            rWarn.textContent = `Heads up: ${recentCount} selected contact(s) already received a campaign within the last 7 days.`;
+            rWarn.classList.remove("hidden");
+          } else rWarn.classList.add("hidden");
+        } else {
+          rWarn.classList.add("hidden");
+        }
 
         const pBal = $("pickerBalanceWarning");
         if (selArr.length > state.messageBalance) {
@@ -2022,19 +2236,52 @@
       }
 
       $("pickerPageCheck").addEventListener("change", () => {
-        const filtered = getPickerFiltered();
-        const start = (state.pickerPage - 1) * PAGE_SIZE;
-        filtered.slice(start, start + PAGE_SIZE).forEach(c => {
-          if ($("pickerPageCheck").checked) state.pickerSelected.add(c.seq); else state.pickerSelected.delete(c.seq);
+        const rows = state.useD1Contacts
+          ? state.pickerPageRows
+          : getPickerFiltered().slice((state.pickerPage - 1) * PAGE_SIZE, state.pickerPage * PAGE_SIZE);
+        rows.forEach(c => {
+          if ($("pickerPageCheck").checked) {
+            state.pickerSelected.add(c.seq);
+            state.pickerSelectedPhones.set(c.seq, c.phone);
+          } else {
+            state.pickerSelected.delete(c.seq);
+            state.pickerSelectedPhones.delete(c.seq);
+          }
         });
         state.contactsConfirmed = false;
         renderPickerTable(); updateLaunchSummary();
       });
-      $("pickerPrevBtn").addEventListener("click", () => { if (state.pickerPage > 1) { state.pickerPage--; renderPickerTable(); } });
-      $("pickerNextBtn").addEventListener("click", () => { state.pickerPage++; renderPickerTable(); });
-      ["fNotSentDays", "fSeqFrom", "fSeqTo", "fTag", "fCampaignCount", "fSearch"].forEach(id => {
-        $(id).addEventListener("input", () => { state.pickerPage = 1; renderPickerTable(); });
-        $(id).addEventListener("change", () => { state.pickerPage = 1; renderPickerTable(); });
+      $("pickerPrevBtn").addEventListener("click", () => {
+        if (state.useD1Contacts) { if (state.pickerHasPrev) fetchD1PickerPage("prev").catch(e => showToast(e.message, "err")); }
+        else if (state.pickerPage > 1) { state.pickerPage--; renderPickerTable(); }
+      });
+      $("pickerNextBtn").addEventListener("click", () => {
+        if (state.useD1Contacts) { if (state.pickerHasNext) fetchD1PickerPage("next").catch(e => showToast(e.message, "err")); }
+        else { state.pickerPage++; renderPickerTable(); }
+      });
+      ["fNotSentDays", "fSeqFrom", "fSeqTo", "fTag", "fCampaignCount"].forEach(id => {
+        $(id).addEventListener("change", () => {
+          if (state.useD1Contacts) fetchD1PickerPage("reset").catch(e => showToast(e.message, "err"));
+          else { state.pickerPage = 1; renderPickerTable(); }
+        });
+      });
+      $("fSearch").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && state.useD1Contacts) {
+          e.preventDefault();
+          clearTimeout(state.d1PickerSearchTimer);
+          fetchD1PickerPage("reset").catch(err => showToast(err.message, "err"));
+        }
+      });
+      $("fSearch").addEventListener("input", () => {
+        if (!state.useD1Contacts) { state.pickerPage = 1; renderPickerTable(); return; }
+        clearTimeout(state.d1PickerSearchTimer);
+        const val = $("fSearch").value.trim();
+        // Auto-query only when cleared, #seq, or 4+ digit phone prefix (indexed! zero full scans while typing!)
+        if (!val || /^#\d+$/.test(val) || /^\+?\d{4,15}$/.test(val)) {
+          state.d1PickerSearchTimer = setTimeout(() => {
+            fetchD1PickerPage("reset").catch(err => showToast(err.message, "err"));
+          }, 450);
+        }
       });
       document.querySelectorAll(".quick-pill[data-days]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -2042,23 +2289,71 @@
           const val = btn.dataset.days;
           if (val === "never") { $("fCampaignCount").value = "never"; $("fNotSentDays").value = ""; }
           else { $("fCampaignCount").value = ""; $("fNotSentDays").value = val; }
-          state.pickerPage = 1; renderPickerTable();
+          if (state.useD1Contacts) fetchD1PickerPage("reset").catch(err => showToast(err.message, "err"));
+          else { state.pickerPage = 1; renderPickerTable(); }
         });
       });
-      $("selectAllFilteredBtn").addEventListener("click", () => {
-        getPickerFiltered().forEach(c => state.pickerSelected.add(c.seq));
+      function getD1PickerFilterBody(extra = {}) {
+        const body = Object.assign({}, extra);
+        const notDaysRaw = $("fNotSentDays").value.trim();
+        if (notDaysRaw !== "" && Number(notDaysRaw) > 0) body.not_sent_days = Number(notDaysRaw);
+        const sf = $("fSeqFrom").value.trim(), st = $("fSeqTo").value.trim();
+        if (sf) body.seq_from = parseInt(sf, 10);
+        if (st) body.seq_to = parseInt(st, 10);
+        const tag = $("fTag").value;
+        if (tag) body.tag = tag;
+        const hist = $("fCampaignCount").value;
+        if (hist) body.history = hist;
+        const q = $("fSearch").value.trim();
+        if (q) body.q = q;
+        return body;
+      }
+      $("selectAllFilteredBtn").addEventListener("click", async () => {
+        if (state.useD1Contacts) {
+          try {
+            const res = await d1ContactsFetch("/api/contacts/select", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(getD1PickerFilterBody()),
+            });
+            ((res.data && res.data.rows) || []).forEach(([seq, phone]) => {
+              state.pickerSelected.add(Number(seq));
+              state.pickerSelectedPhones.set(Number(seq), String(phone));
+            });
+            state.contactsConfirmed = false;
+            renderPickerTable(); showToast(`Selected ${state.pickerSelected.size} contact(s).`, "ok");
+          } catch (err) { showToast(err.message, "err"); }
+          return;
+        }
+        getPickerFiltered().forEach(c => { state.pickerSelected.add(c.seq); state.pickerSelectedPhones.set(c.seq, c.phone); });
         state.contactsConfirmed = false;
         renderPickerTable(); showToast(`Selected ${state.pickerSelected.size} contact(s).`, "ok");
       });
-      $("selectFirstNBtn").addEventListener("click", () => {
+      $("selectFirstNBtn").addEventListener("click", async () => {
         const n = Math.max(1, parseInt($("selectFirstNInput").value, 10) || 50);
-        state.pickerSelected.clear();
-        getPickerFiltered().slice(0, n).forEach(c => state.pickerSelected.add(c.seq));
+        state.pickerSelected.clear(); state.pickerSelectedPhones.clear();
+        if (state.useD1Contacts) {
+          try {
+            const res = await d1ContactsFetch("/api/contacts/select", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(getD1PickerFilterBody({ limit: n })),
+            });
+            ((res.data && res.data.rows) || []).forEach(([seq, phone]) => {
+              state.pickerSelected.add(Number(seq));
+              state.pickerSelectedPhones.set(Number(seq), String(phone));
+            });
+            state.contactsConfirmed = false;
+            renderPickerTable(); showToast(`Selected first ${state.pickerSelected.size} matching contact(s).`, "ok");
+          } catch (err) { showToast(err.message, "err"); }
+          return;
+        }
+        getPickerFiltered().slice(0, n).forEach(c => { state.pickerSelected.add(c.seq); state.pickerSelectedPhones.set(c.seq, c.phone); });
         state.contactsConfirmed = false;
         renderPickerTable(); showToast(`Selected first ${state.pickerSelected.size} matching contact(s).`, "ok");
       });
       $("clearSelectedBtn").addEventListener("click", () => {
-        state.pickerSelected.clear(); state.contactsConfirmed = false; state.confirmedPhones = []; state.confirmedSeqs = [];
+        state.pickerSelected.clear(); state.pickerSelectedPhones.clear(); state.contactsConfirmed = false; state.confirmedPhones = []; state.confirmedSeqs = [];
         $("contactsConfirmedBadge").className = "badge badge-neutral"; $("contactsConfirmedBadge").textContent = "Not selected";
         renderPickerTable(); updateLaunchSummary();
       });
@@ -2066,12 +2361,35 @@
         $("fNotSentDays").value = ""; $("fSeqFrom").value = ""; $("fSeqTo").value = "";
         $("fTag").value = ""; $("fCampaignCount").value = ""; $("fSearch").value = ""; $("fManualSpec").value = "";
         document.querySelectorAll(".quick-pill[data-days]").forEach(b => b.classList.remove("active"));
-        state.pickerPage = 1; renderPickerTable();
+        if (state.useD1Contacts) fetchD1PickerPage("reset").catch(err => showToast(err.message, "err"));
+        else { state.pickerPage = 1; renderPickerTable(); }
       });
       $("refreshPickerContactsBtn").addEventListener("click", () => loadSavedContacts(true));
-      $("applyManualSpecBtn").addEventListener("click", () => {
+      $("applyManualSpecBtn").addEventListener("click", async () => {
         const raw = $("fManualSpec").value.trim();
         if (!raw) { showToast("Enter sequence ranges (e.g. 1-25, 40) or phone numbers.", "err"); return; }
+        if (state.useD1Contacts) {
+          try {
+            const res = await d1ContactsFetch("/api/contacts/select", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ manual_spec: raw }),
+            });
+            let added = 0;
+            ((res.data && res.data.rows) || []).forEach(([seq, phone]) => {
+              const n = Number(seq);
+              if (!state.pickerSelected.has(n)) {
+                state.pickerSelected.add(n);
+                state.pickerSelectedPhones.set(n, String(phone));
+                added++;
+              }
+            });
+            state.contactsConfirmed = false;
+            renderPickerTable();
+            showToast(added ? `Added ${added} matching contact(s) to selection.` : "No matching sequence numbers or phones found.", added ? "ok" : "err");
+          } catch (err) { showToast(err.message, "err"); }
+          return;
+        }
         const bySeq = new Map(state.savedContacts.map(c => [c.seq, c]));
         const byPhone = new Map(state.savedContacts.map(c => [c.phone, c]));
         let added = 0;
@@ -2082,16 +2400,20 @@
             const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
             const lo = Math.min(a, b), hi = Math.max(a, b);
             for (let x = lo; x <= hi; x++) {
-              if (bySeq.has(x) && !state.pickerSelected.has(x)) { state.pickerSelected.add(x); added++; }
+              if (bySeq.has(x) && !state.pickerSelected.has(x)) {
+                state.pickerSelected.add(x);
+                state.pickerSelectedPhones.set(x, bySeq.get(x).phone);
+                added++;
+              }
             }
           } else {
             const cleaned = tok.replace(/[^0-9]/g, "");
             if (cleaned.length >= 7 && byPhone.has(cleaned)) {
               const c = byPhone.get(cleaned);
-              if (!state.pickerSelected.has(c.seq)) { state.pickerSelected.add(c.seq); added++; }
+              if (!state.pickerSelected.has(c.seq)) { state.pickerSelected.add(c.seq); state.pickerSelectedPhones.set(c.seq, c.phone); added++; }
             } else if (/^\d+$/.test(cleaned)) {
               const n = parseInt(cleaned, 10);
-              if (bySeq.has(n) && !state.pickerSelected.has(n)) { state.pickerSelected.add(n); added++; }
+              if (bySeq.has(n) && !state.pickerSelected.has(n)) { state.pickerSelected.add(n); state.pickerSelectedPhones.set(n, bySeq.get(n).phone); added++; }
             }
           }
         });
@@ -2100,7 +2422,15 @@
         showToast(added ? `Added ${added} matching contact(s) to selection.` : "No matching sequence numbers or phones found.", added ? "ok" : "err");
       });
       $("confirmSavedContactsBtn").addEventListener("click", () => {
-        const chosen = state.savedContacts.filter(c => state.pickerSelected.has(c.seq)).sort((a, b) => a.seq - b.seq);
+        let chosen = [];
+        if (state.useD1Contacts) {
+          chosen = Array.from(state.pickerSelected)
+            .sort((a, b) => a - b)
+            .map(seq => ({ seq, phone: state.pickerSelectedPhones.get(seq) || "" }))
+            .filter(c => c.phone);
+        } else {
+          chosen = state.savedContacts.filter(c => state.pickerSelected.has(c.seq)).sort((a, b) => a.seq - b.seq);
+        }
         if (!chosen.length) return;
         state.contactsConfirmed = true;
         state.confirmedPhones = chosen.map(c => c.phone);
@@ -2134,8 +2464,8 @@
         setRecipientSource("saved");
         $("fSeqFrom").value = String(nxt);
         $("fSeqTo").value = "";
-        state.pickerPage = 1;
-        renderPickerTable();
+        if (state.useD1Contacts) fetchD1PickerPage("reset").catch(err => showToast(err.message, "err"));
+        else { state.pickerPage = 1; renderPickerTable(); }
         showToast(`Filtered contacts starting from Seq #${nxt}.`, "ok");
       });
       $("jumpBatchesBtn").addEventListener("click", () => switchTab("batches"));
@@ -2158,11 +2488,18 @@
         });
       }
       function renderLibraryTable() {
-        const rows = getLibraryFiltered();
-        const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-        if (state.libPage > totalPages) state.libPage = totalPages;
-        const start = (state.libPage - 1) * PAGE_SIZE;
-        const pageRows = rows.slice(start, start + PAGE_SIZE);
+        const useD1 = state.useD1Contacts;
+        let pageRows, rowsTotal = 0, totalPages = 1, start = 0;
+        if (useD1) {
+          pageRows = state.libPageRows || [];
+        } else {
+          const rows = getLibraryFiltered();
+          rowsTotal = rows.length;
+          totalPages = Math.max(1, Math.ceil(rowsTotal / PAGE_SIZE));
+          if (state.libPage > totalPages) state.libPage = totalPages;
+          start = (state.libPage - 1) * PAGE_SIZE;
+          pageRows = rows.slice(start, start + PAGE_SIZE);
+        }
         const body = $("libTableBody");
         if (!pageRows.length) {
           body.innerHTML = '<tr><td colspan="9" class="empty-cell">No matching contacts. Upload a CSV or click + Add Contact.</td></tr>';
@@ -2170,7 +2507,7 @@
           body.innerHTML = pageRows.map(c => {
             const checked = state.libSelected.has(c.seq);
             return `<tr class="${checked ? "row-selected" : ""}">
-              <td class="chk-col"><input type="checkbox" class="lib-chk" data-seq="${c.seq}" ${checked ? "checked" : ""} /></td>
+              <td class="chk-col"><input type="checkbox" class="lib-chk" data-seq="${c.seq}" data-phone="${escHtml(c.phone)}" ${checked ? "checked" : ""} /></td>
               <td><code>#${c.seq}</code></td>
               <td><code>${escHtml(c.phone)}</code></td>
               <td>${escHtml(c.name || "—")}</td>
@@ -2187,13 +2524,17 @@
           body.querySelectorAll(".lib-chk").forEach(chk => {
             chk.addEventListener("change", () => {
               const s = Number(chk.dataset.seq);
-              if (chk.checked) state.libSelected.add(s); else state.libSelected.delete(s);
+              if (chk.checked) {
+                state.libSelected.add(s);
+                if (chk.dataset.phone) state.pickerSelectedPhones.set(s, chk.dataset.phone);
+              } else state.libSelected.delete(s);
               renderLibraryTable();
             });
           });
           body.querySelectorAll(".lib-edit-btn").forEach(b => {
             b.addEventListener("click", () => {
-              const c = state.savedContacts.find(x => x.seq === Number(b.dataset.seq));
+              const src = useD1 ? state.libPageRows : state.savedContacts;
+              const c = src.find(x => x.seq === Number(b.dataset.seq));
               if (c) openContactModal(c);
             });
           });
@@ -2202,9 +2543,18 @@
               const s = Number(b.dataset.seq);
               if (!confirm(`Delete contact #${s} from your profile?`)) return;
               try {
-                const res = await gasCall("delete_contacts", { seqs: [s] });
-                state.libSelected.delete(s); state.pickerSelected.delete(s);
-                showToast(res.message || "Contact deleted.", "ok");
+                if (useD1) {
+                  const res = await d1ContactsFetch("/api/contacts/delete", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ seqs: [s] }),
+                  });
+                  showToast(res.message || "Contact deleted.", "ok");
+                } else {
+                  const res = await gasCall("delete_contacts", { seqs: [s] });
+                  showToast(res.message || "Contact deleted.", "ok");
+                }
+                state.libSelected.delete(s); state.pickerSelected.delete(s); state.pickerSelectedPhones.delete(s);
                 loadSavedContacts(false);
               } catch (err) { showToast(err.message, "err"); }
             });
@@ -2213,23 +2563,60 @@
         $("libPageCheck").checked = pageRows.length > 0 && pageRows.every(r => state.libSelected.has(r.seq));
         $("libUseInCampaignBtn").disabled = state.libSelected.size === 0;
         $("libDeleteSelectedBtn").disabled = state.libSelected.size === 0;
-        $("libPageInfo").textContent = rows.length ? `Showing ${start + 1}–${start + pageRows.length} of ${rows.length} (Page ${state.libPage}/${totalPages})` : "0 contacts";
-        $("libPrevBtn").disabled = state.libPage <= 1;
-        $("libNextBtn").disabled = state.libPage >= totalPages;
+        if (useD1) {
+          $("libPageInfo").textContent = pageRows.length
+            ? `Showing ${pageRows.length} row(s) • Page ${state.libPage} (Seq #${state.libFirstSeq}–#${state.libLastSeq})`
+            : "0 matching contacts";
+          $("libPrevBtn").disabled = !state.libHasPrev;
+          $("libNextBtn").disabled = !state.libHasNext;
+        } else {
+          $("libPageInfo").textContent = rowsTotal ? `Showing ${start + 1}–${start + pageRows.length} of ${rowsTotal} (Page ${state.libPage}/${totalPages})` : "0 contacts";
+          $("libPrevBtn").disabled = state.libPage <= 1;
+          $("libNextBtn").disabled = state.libPage >= totalPages;
+        }
       }
       $("libPageCheck").addEventListener("change", () => {
-        const rows = getLibraryFiltered();
-        const start = (state.libPage - 1) * PAGE_SIZE;
-        rows.slice(start, start + PAGE_SIZE).forEach(c => {
-          if ($("libPageCheck").checked) state.libSelected.add(c.seq); else state.libSelected.delete(c.seq);
+        const rows = state.useD1Contacts
+          ? state.libPageRows
+          : getLibraryFiltered().slice((state.libPage - 1) * PAGE_SIZE, state.libPage * PAGE_SIZE);
+        rows.forEach(c => {
+          if ($("libPageCheck").checked) {
+            state.libSelected.add(c.seq);
+            state.pickerSelectedPhones.set(c.seq, c.phone);
+          } else state.libSelected.delete(c.seq);
         });
         renderLibraryTable();
       });
-      $("libPrevBtn").addEventListener("click", () => { if (state.libPage > 1) { state.libPage--; renderLibraryTable(); } });
-      $("libNextBtn").addEventListener("click", () => { state.libPage++; renderLibraryTable(); });
-      ["libSearch", "libTagFilter", "libHistoryFilter"].forEach(id => {
-        $(id).addEventListener("input", () => { state.libPage = 1; renderLibraryTable(); });
-        $(id).addEventListener("change", () => { state.libPage = 1; renderLibraryTable(); });
+      $("libPrevBtn").addEventListener("click", () => {
+        if (state.useD1Contacts) { if (state.libHasPrev) fetchD1LibPage("prev").catch(e => showToast(e.message, "err")); }
+        else if (state.libPage > 1) { state.libPage--; renderLibraryTable(); }
+      });
+      $("libNextBtn").addEventListener("click", () => {
+        if (state.useD1Contacts) { if (state.libHasNext) fetchD1LibPage("next").catch(e => showToast(e.message, "err")); }
+        else { state.libPage++; renderLibraryTable(); }
+      });
+      ["libTagFilter", "libHistoryFilter"].forEach(id => {
+        $(id).addEventListener("change", () => {
+          if (state.useD1Contacts) fetchD1LibPage("reset").catch(e => showToast(e.message, "err"));
+          else { state.libPage = 1; renderLibraryTable(); }
+        });
+      });
+      $("libSearch").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && state.useD1Contacts) {
+          e.preventDefault();
+          clearTimeout(state.d1LibSearchTimer);
+          fetchD1LibPage("reset").catch(err => showToast(err.message, "err"));
+        }
+      });
+      $("libSearch").addEventListener("input", () => {
+        if (!state.useD1Contacts) { state.libPage = 1; renderLibraryTable(); return; }
+        clearTimeout(state.d1LibSearchTimer);
+        const val = $("libSearch").value.trim();
+        if (!val || /^#\d+$/.test(val) || /^\+?\d{4,15}$/.test(val)) {
+          state.d1LibSearchTimer = setTimeout(() => {
+            fetchD1LibPage("reset").catch(err => showToast(err.message, "err"));
+          }, 450);
+        }
       });
       $("refreshMyContactsBtn").addEventListener("click", () => loadSavedContacts(false));
       $("libUseInCampaignBtn").addEventListener("click", () => {
@@ -2243,14 +2630,47 @@
         const seqs = Array.from(state.libSelected);
         if (!seqs.length || !confirm(`Delete ${seqs.length} selected contact(s) from your profile?`)) return;
         try {
-          const res = await gasCall("delete_contacts", { seqs });
+          if (state.useD1Contacts) {
+            const res = await d1ContactsFetch("/api/contacts/delete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ seqs }),
+            });
+            showToast(res.message || "Deleted contacts.", "ok");
+          } else {
+            const res = await gasCall("delete_contacts", { seqs });
+            showToast(res.message || "Deleted contacts.", "ok");
+          }
+          seqs.forEach(s => { state.pickerSelected.delete(s); state.pickerSelectedPhones.delete(s); });
           state.libSelected.clear();
-          showToast(res.message || "Deleted contacts.", "ok");
           loadSavedContacts(false);
         } catch (err) { showToast(err.message, "err"); }
       });
-      $("libExportBtn").addEventListener("click", () => {
-        const rows = getLibraryFiltered();
+      $("libExportBtn").addEventListener("click", async () => {
+        let rows = [];
+        if (state.useD1Contacts) {
+          const btn = $("libExportBtn");
+          btn.disabled = true; btn.textContent = "Exporting…";
+          try {
+            let afterSeq = 0;
+            let hasMore = true;
+            while (hasMore) {
+              const res = await d1ContactsFetch(`/api/contacts/export?after_seq=${afterSeq}`);
+              const d = res.data || {};
+              rows = rows.concat(expandCompactRows(d.rows_compact || []));
+              hasMore = Boolean(d.has_more);
+              afterSeq = Number(d.last_seq) || afterSeq;
+              if (rows.length >= MAX_CONTACTS_LIMIT) break;
+            }
+          } catch (err) {
+            showToast(err.message, "err");
+            btn.disabled = false; btn.textContent = "Export CSV";
+            return;
+          }
+          btn.disabled = false; btn.textContent = "Export CSV";
+        } else {
+          rows = getLibraryFiltered();
+        }
         if (!rows.length) { showToast("No contacts to export.", "err"); return; }
         const esc = v => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
         const hdr = ["seq", "phone", "name", "tag", "last_sent_ist", "campaign_count", "notes"];
@@ -2355,9 +2775,19 @@
         };
         const btn = $("saveContactModalBtn"); btn.disabled = true; btn.textContent = "Saving…";
         try {
-          const action = state.editingContactSeq ? "update_contact" : "add_contact";
-          if (state.editingContactSeq) payload.seq = state.editingContactSeq;
-          const res = await gasCall(action, payload);
+          let res;
+          if (state.useD1Contacts) {
+            if (state.editingContactSeq) payload.seq = state.editingContactSeq;
+            res = await d1ContactsFetch(state.editingContactSeq ? "/api/contacts/update" : "/api/contacts/add", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+          } else {
+            const action = state.editingContactSeq ? "update_contact" : "add_contact";
+            if (state.editingContactSeq) payload.seq = state.editingContactSeq;
+            res = await gasCall(action, payload);
+          }
           showToast(res.message || "Saved.", "ok");
           closeContactModal();
           loadSavedContacts(false);
