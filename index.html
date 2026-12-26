@@ -374,6 +374,42 @@
     .date-filter-field label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
     .date-filter-field input[type="date"] { width: 145px; }
 
+    /* Saved Contacts & Advanced Filters */
+    .filter-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 12px; }
+    .filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .filter-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+    .quick-pill {
+      border: 1px solid var(--border-strong); background: var(--surface); color: #334155;
+      border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .quick-pill:hover { border-color: var(--primary); color: var(--primary-dark); }
+    .quick-pill.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); }
+    .range-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--blue-soft); color: var(--blue); border: 1px solid #bfdbfe;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .range-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 14px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 14px; }
+    .batch-hint {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      font-size: 12px; background: var(--blue-soft); border: 1px solid #bfdbfe; color: #1e40af;
+      padding: 8px 11px; border-radius: var(--radius-sm); margin-bottom: 10px;
+    }
+    .pager-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; }
+    .chk-col { width: 34px; text-align: center !important; }
+    .chk-col input { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
+    .row-selected { background: #f0fdf9; }
+    .inline-warn { margin-top: 8px; padding: 9px 12px; border-radius: var(--radius-sm); font-size: 12.5px; background: var(--warn-soft); border: 1px solid #fde68a; color: var(--warn); }
+    .seq-input-row { display: flex; gap: 6px; align-items: center; }
+    .seq-input-row input { width: 92px; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+    .metric-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .cell-truncate { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .contact-import-card { margin-bottom: 16px; }
+    .nav-tabs { flex-wrap: wrap; }
+    .tab-panel > .card + .card { margin-top: 16px; }
+
     /* Modal */
     .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 20px; }
     .modal-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2); }
@@ -394,12 +430,16 @@
       .sidebar-sticky { position: static; }
       .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .filter-row-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filter-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 640px) {
       .grid-2 { grid-template-columns: 1fr; }
       .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .filter-row-dates { grid-template-columns: 1fr; }
+      .filter-grid, .filter-grid-3 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -445,6 +485,8 @@
 
         <nav class="nav-tabs" role="tablist">
           <button class="nav-tab active" data-tab="campaign" role="tab" aria-selected="true">Campaign</button>
+          <button class="nav-tab" data-tab="contacts" role="tab" aria-selected="false">My Contacts</button>
+          <button class="nav-tab" data-tab="batches" role="tab" aria-selected="false">Batch History</button>
           <button class="nav-tab" data-tab="reports" role="tab" aria-selected="false">Delivery Report</button>
         </nav>
 
@@ -570,57 +612,189 @@
             <!-- Step 3 -->
             <div class="card">
               <div class="card-head">
-                <div><span class="step-badge">3</span><h2>Upload Contacts CSV</h2></div>
-                <span id="contactsConfirmedBadge" class="badge badge-neutral">Not uploaded</span>
+                <div><span class="step-badge">3</span><h2>Select Recipients</h2></div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div class="segmented" role="group">
+                    <button type="button" class="seg-btn active" data-rsrc="saved">From My Contacts</button>
+                    <button type="button" class="seg-btn" data-rsrc="csv">Upload CSV</button>
+                  </div>
+                  <span id="contactsConfirmedBadge" class="badge badge-neutral">Not selected</span>
+                </div>
               </div>
 
-              <label class="dropzone" id="csvDropzone" for="csvFileInput">
-                <input id="csvFileInput" type="file" accept=".csv,text/csv" hidden />
-                <div class="dropzone-icon">CSV</div>
-                <div><strong>Click to upload CSV</strong> or drag and drop</div>
-                <div class="dropzone-sub">Auto-detects phone column, validates &amp; deduplicates right in your browser</div>
-              </label>
-
-              <div id="csvConfirmPanel" class="csv-panel hidden">
-                <div class="csv-meta">
-                  <div><strong id="csvFileName">contacts.csv</strong> <span class="muted" id="csvRowSummary"></span></div>
-                  <button type="button" id="csvClearBtn" class="btn btn-sm btn-ghost">Remove</button>
-                </div>
-
-                <div class="column-detect-box">
-                  <div class="detect-head">
-                    <div>
-                      <span class="detect-label">Detected contact number column</span>
-                      <span id="detectConfidence" class="badge badge-green">High confidence</span>
-                    </div>
-                    <div class="hint" id="detectReason"></div>
-                  </div>
-                  <div class="grid-2 mt-8">
-                    <div class="field mb-0">
-                      <label for="phoneColumnSelect">Confirm or change phone column</label>
-                      <select id="phoneColumnSelect"></select>
-                    </div>
-                    <div class="field mb-0 toggle-align">
-                      <label class="switch-row" for="dedupeToggle">
-                        <input id="dedupeToggle" type="checkbox" checked />
-                        <span>Deduplicate contact numbers</span>
-                      </label>
-                    </div>
+              <!-- SAVED CONTACTS PICKER + ADVANCED FILTERS -->
+              <div id="savedContactsSource">
+                <div id="lastBatchHint" class="batch-hint hidden">
+                  <span id="lastBatchHintText"></span>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" id="useNextSeqBtn" class="btn btn-secondary btn-xs">Use Next Unused Seq</button>
+                    <button type="button" id="jumpBatchesBtn" class="link-btn">View Batch History →</button>
                   </div>
                 </div>
 
-                <div class="table-wrap mt-12"><table class="data-table" id="csvPreviewTable"></table></div>
-                <div class="stat-strip mt-12" id="csvValidationStats"></div>
-                <div id="csvBalanceWarning" class="inline-alert inline-alert-error hidden"></div>
-
-                <div id="csvIssuesWrap" class="hidden mt-8">
-                  <button type="button" class="link-btn" id="toggleIssuesBtn">Show skipped / duplicate details</button>
-                  <div id="csvIssuesList" class="issues-box hidden"></div>
+                <div id="savedEmptyState" class="inline-alert inline-alert-info" style="margin-top:0;margin-bottom:10px;">
+                  No contacts saved under your profile yet. Go to <strong>My Contacts</strong> to upload a reusable list, or switch to <strong>Upload CSV</strong> for a one-time send.
                 </div>
 
-                <div class="csv-actions mt-12">
-                  <button type="button" id="downloadCleanCsvBtn" class="btn btn-secondary">Download Cleaned CSV</button>
-                  <button type="button" id="confirmContactsBtn" class="btn btn-primary">Confirm Contact Numbers</button>
+                <div id="savedFilterWrap" class="hidden">
+                  <div class="filter-box">
+                    <div class="filter-grid">
+                      <div class="field mb-0">
+                        <label for="fNotSentDays">Not sent in last (days)</label>
+                        <input id="fNotSentDays" type="number" min="0" step="1" placeholder="Any (0)" />
+                      </div>
+                      <div class="field mb-0">
+                        <label>Sequence Range (X to Y)</label>
+                        <div class="seq-input-row">
+                          <input id="fSeqFrom" type="number" min="1" placeholder="From" />
+                          <span class="muted">–</span>
+                          <input id="fSeqTo" type="number" min="1" placeholder="To" />
+                        </div>
+                      </div>
+                      <div class="field mb-0">
+                        <label for="fTag">Tag / Group</label>
+                        <select id="fTag"><option value="">All tags</option></select>
+                      </div>
+                      <div class="field mb-0">
+                        <label for="fCampaignCount">Campaign History</label>
+                        <select id="fCampaignCount">
+                          <option value="">All contacts</option>
+                          <option value="never">Never sent (0)</option>
+                          <option value="sent">Sent at least once</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="pill-row">
+                      <span class="muted small" style="margin:0;">Quick cooldown:</span>
+                      <button type="button" class="quick-pill" data-days="">Any</button>
+                      <button type="button" class="quick-pill" data-days="never">Never Sent</button>
+                      <button type="button" class="quick-pill" data-days="7">7d</button>
+                      <button type="button" class="quick-pill" data-days="14">14d</button>
+                      <button type="button" class="quick-pill" data-days="30">30d</button>
+                      <button type="button" class="quick-pill" data-days="60">60d</button>
+                      <button type="button" class="quick-pill" data-days="90">90d</button>
+                    </div>
+
+                    <div class="grid-2 mt-8">
+                      <div class="field mb-0">
+                        <label for="fSearch">Search phone, name, tag, notes, or seq</label>
+                        <input id="fSearch" type="search" placeholder="Search contacts..." />
+                      </div>
+                      <div class="field mb-0">
+                        <label for="fManualSpec">Select by Seq ranges or phone numbers</label>
+                        <div class="input-row">
+                          <input id="fManualSpec" type="text" placeholder="e.g. 1-25, 40, 919876543210" />
+                          <button type="button" id="applyManualSpecBtn" class="btn btn-secondary btn-sm">Select</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="pill-row" style="justify-content:space-between;margin-top:10px;">
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                        <button type="button" id="selectAllFilteredBtn" class="btn btn-secondary btn-xs">Select All Matching</button>
+                        <button type="button" id="selectFirstNBtn" class="btn btn-secondary btn-xs">Select First N</button>
+                        <input id="selectFirstNInput" type="number" min="1" value="50" style="width:72px;padding:4px 7px;font-size:12px;" aria-label="First N count" />
+                        <button type="button" id="clearSelectedBtn" class="btn btn-ghost btn-xs">Clear Selection</button>
+                        <button type="button" id="resetFiltersBtn" class="btn btn-ghost btn-xs">Reset Filters</button>
+                      </div>
+                      <button type="button" id="refreshPickerContactsBtn" class="btn btn-ghost btn-xs">Refresh List</button>
+                    </div>
+                  </div>
+
+                  <div class="stat-strip">
+                    <div class="stat-chip"><span>Saved Total</span><strong id="pStatTotal">0</strong></div>
+                    <div class="stat-chip"><span>Matching Filters</span><strong id="pStatMatch" class="text-blue">0</strong></div>
+                    <div class="stat-chip"><span>Selected</span><strong id="pStatSel" class="text-green">0</strong></div>
+                    <div class="stat-chip"><span>Never Sent</span><strong id="pStatNever">0</strong></div>
+                  </div>
+
+                  <div id="recentSentWarn" class="inline-warn hidden"></div>
+                  <div id="pickerBalanceWarning" class="inline-alert inline-alert-error hidden"></div>
+
+                  <div class="table-wrap mt-12">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th class="chk-col"><input type="checkbox" id="pickerPageCheck" title="Toggle page" /></th>
+                          <th>Seq</th>
+                          <th>Phone</th>
+                          <th>Name</th>
+                          <th>Tag</th>
+                          <th>Last Sent (IST)</th>
+                          <th>Sent #</th>
+                        </tr>
+                      </thead>
+                      <tbody id="pickerTableBody"><tr><td colspan="7" class="empty-cell">Loading contacts…</td></tr></tbody>
+                    </table>
+                  </div>
+
+                  <div class="pager-row">
+                    <span id="pickerPageInfo">Showing 0–0 of 0</span>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" id="pickerPrevBtn" class="btn btn-secondary btn-xs" disabled>Prev</button>
+                      <button type="button" id="pickerNextBtn" class="btn btn-secondary btn-xs" disabled>Next</button>
+                    </div>
+                  </div>
+
+                  <div class="csv-actions mt-12">
+                    <span class="muted small" id="pickerRangePreview" style="margin-right:auto;"></span>
+                    <button type="button" id="confirmSavedContactsBtn" class="btn btn-primary" disabled>Confirm Selected Recipients</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ONE-TIME CSV UPLOAD -->
+              <div id="csvUploadSource" class="hidden">
+                <label class="dropzone" id="csvDropzone" for="csvFileInput">
+                  <input id="csvFileInput" type="file" accept=".csv,text/csv" hidden />
+                  <div class="dropzone-icon">CSV</div>
+                  <div><strong>Click to upload CSV</strong> or drag and drop</div>
+                  <div class="dropzone-sub">Auto-detects phone column, validates &amp; deduplicates right in your browser</div>
+                </label>
+
+                <div id="csvConfirmPanel" class="csv-panel hidden">
+                  <div class="csv-meta">
+                    <div><strong id="csvFileName">contacts.csv</strong> <span class="muted" id="csvRowSummary"></span></div>
+                    <button type="button" id="csvClearBtn" class="btn btn-sm btn-ghost">Remove</button>
+                  </div>
+
+                  <div class="column-detect-box">
+                    <div class="detect-head">
+                      <div>
+                        <span class="detect-label">Detected contact number column</span>
+                        <span id="detectConfidence" class="badge badge-green">High confidence</span>
+                      </div>
+                      <div class="hint" id="detectReason"></div>
+                    </div>
+                    <div class="grid-2 mt-8">
+                      <div class="field mb-0">
+                        <label for="phoneColumnSelect">Confirm or change phone column</label>
+                        <select id="phoneColumnSelect"></select>
+                      </div>
+                      <div class="field mb-0 toggle-align">
+                        <label class="switch-row" for="dedupeToggle">
+                          <input id="dedupeToggle" type="checkbox" checked />
+                          <span>Deduplicate contact numbers</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="table-wrap mt-12"><table class="data-table" id="csvPreviewTable"></table></div>
+                  <div class="stat-strip mt-12" id="csvValidationStats"></div>
+                  <div id="csvBalanceWarning" class="inline-alert inline-alert-error hidden"></div>
+
+                  <div id="csvIssuesWrap" class="hidden mt-8">
+                    <button type="button" class="link-btn" id="toggleIssuesBtn">Show skipped / duplicate details</button>
+                    <div id="csvIssuesList" class="issues-box hidden"></div>
+                  </div>
+
+                  <div class="csv-actions mt-12">
+                    <button type="button" id="saveCsvToProfileBtn" class="btn btn-secondary">Save to My Contacts</button>
+                    <button type="button" id="downloadCleanCsvBtn" class="btn btn-secondary">Download Cleaned CSV</button>
+                    <button type="button" id="confirmContactsBtn" class="btn btn-primary">Confirm Contact Numbers</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -695,6 +869,188 @@
         </div>
       </section>
 
+      <!-- MY CONTACTS TAB -->
+      <section id="tab-contacts" class="tab-panel">
+        <div class="card contact-import-card">
+          <div class="card-head">
+            <div>
+              <h2>Upload / Import Contacts</h2>
+              <p class="muted small">Securely saved under your personal profile. Only your account can view or manage these contacts.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="openAddContactBtn" class="btn btn-primary btn-sm">+ Add Contact</button>
+              <button type="button" id="refreshMyContactsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <label class="dropzone" id="libDropzone" for="libCsvFileInput">
+            <input id="libCsvFileInput" type="file" accept=".csv,text/csv" hidden />
+            <div class="dropzone-icon">CSV</div>
+            <div><strong>Click to upload a contacts CSV</strong> or drag and drop</div>
+            <div class="dropzone-sub">Auto-maps Phone, Name, Tag/Group, and Notes columns (max 20,000 contacts per profile, auto-batched)</div>
+          </label>
+
+          <div id="libImportPanel" class="csv-panel hidden">
+            <div class="csv-meta">
+              <div><strong id="libFileName">contacts.csv</strong> <span class="muted" id="libRowSummary"></span></div>
+              <button type="button" id="libClearImportBtn" class="btn btn-sm btn-ghost">Cancel</button>
+            </div>
+            <div class="filter-grid">
+              <div class="field mb-0"><label for="libColPhone">Phone column *</label><select id="libColPhone"></select></div>
+              <div class="field mb-0"><label for="libColName">Name column (optional)</label><select id="libColName"></select></div>
+              <div class="field mb-0"><label for="libColTag">Tag / Group (optional)</label><select id="libColTag"></select></div>
+              <div class="field mb-0"><label for="libColNotes">Notes (optional)</label><select id="libColNotes"></select></div>
+            </div>
+            <div class="grid-2 mt-8">
+              <div class="field mb-0">
+                <label for="libImportMode">Import Mode</label>
+                <select id="libImportMode">
+                  <option value="append">Append new unique contacts (keeps sequence numbers)</option>
+                  <option value="replace">Replace list (preserves past campaign dates for matching phones)</option>
+                </select>
+              </div>
+              <div class="field mb-0">
+                <label for="libDefaultTag">Default Tag for blank rows (optional)</label>
+                <input id="libDefaultTag" type="text" placeholder="e.g. VIP, Regular, Store1" />
+              </div>
+            </div>
+            <div class="csv-actions mt-12">
+              <span id="libImportPreview" class="muted small" style="margin-right:auto;"></span>
+              <button type="button" id="libImportBtn" class="btn btn-primary">Import to My Contacts</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Contact Library</h2>
+              <p class="muted small">Each contact gets a permanent sequence number (#) to make batch targeting easy.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="libUseInCampaignBtn" class="btn btn-primary btn-sm" disabled>Use Selected in Campaign</button>
+              <button type="button" id="libDeleteSelectedBtn" class="btn btn-danger btn-sm" disabled>Delete Selected</button>
+              <button type="button" id="libExportBtn" class="btn btn-secondary btn-sm">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric"><span class="metric-label">Total Contacts</span><strong id="cTotal">0</strong></div>
+            <div class="metric"><span class="metric-label">Never Sent</span><strong id="cNever" class="text-green">0</strong></div>
+            <div class="metric"><span class="metric-label">Sent (Last 7d)</span><strong id="cSent7" class="text-blue">0</strong></div>
+            <div class="metric"><span class="metric-label">Sent (Last 30d)</span><strong id="cSent30">0</strong></div>
+            <div class="metric"><span class="metric-label">Unique Tags</span><strong id="cTags">0</strong></div>
+          </div>
+
+          <div class="filter-grid-3" style="margin-bottom:12px;">
+            <input id="libSearch" type="search" placeholder="Search phone, name, tag, notes, or seq..." />
+            <select id="libTagFilter"><option value="">All tags</option></select>
+            <select id="libHistoryFilter">
+              <option value="">All campaign history</option>
+              <option value="never">Never sent</option>
+              <option value="sent">Sent before</option>
+              <option value="stale30">Not sent in 30+ days</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="chk-col"><input type="checkbox" id="libPageCheck" /></th>
+                  <th>Seq</th>
+                  <th>Phone</th>
+                  <th>Name</th>
+                  <th>Tag</th>
+                  <th>Last Sent (IST)</th>
+                  <th>Campaigns</th>
+                  <th>Notes</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="libTableBody"><tr><td colspan="9" class="empty-cell">No contacts uploaded yet.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pager-row">
+            <span id="libPageInfo">Showing 0–0 of 0</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="libPrevBtn" class="btn btn-secondary btn-xs" disabled>Prev</button>
+              <button type="button" id="libNextBtn" class="btn btn-secondary btn-xs" disabled>Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BATCH HISTORY TAB -->
+      <section id="tab-batches" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Previous Campaign Batch History</h2>
+              <p class="muted small">Track sequence-number ranges processed across past campaigns to avoid targeting the same contacts twice.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="refreshBatchesBtn" class="btn btn-secondary btn-sm">Refresh</button>
+              <button type="button" id="startNextBatchBtn" class="btn btn-primary btn-sm hidden">Start Next Batch</button>
+            </div>
+          </div>
+
+          <div class="metric-grid-4">
+            <div class="metric"><span class="metric-label">Total Batches</span><strong id="bTotal">0</strong></div>
+            <div class="metric"><span class="metric-label">Messages Accepted</span><strong id="bSent" class="text-green">0</strong></div>
+            <div class="metric"><span class="metric-label">Seq Processed</span><strong id="bUniqueSeq" class="text-blue">0</strong></div>
+            <div class="metric"><span class="metric-label">Suggested Next Seq</span><strong id="bNextSeq">—</strong></div>
+          </div>
+
+          <div class="range-bar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:12.5px;">Covered Sequence Ranges:</strong>
+              <div id="coveredRangesList" style="display:flex;gap:6px;flex-wrap:wrap;">
+                <span class="muted small">No sequence batches recorded yet.</span>
+              </div>
+            </div>
+            <span class="muted small" id="batchCoverageHint"></span>
+          </div>
+
+          <div class="filter-row-dates" style="margin-bottom:12px;">
+            <input id="batchSearch" type="search" placeholder="Search campaign ID, template, seq range, or filter..." />
+            <div class="date-filter-field"><label for="batchFromDate">From</label><input id="batchFromDate" type="date" /></div>
+            <div class="date-filter-field"><label for="batchToDate">To</label><input id="batchToDate" type="date" /></div>
+            <select id="batchStatusFilter">
+              <option value="">All statuses</option>
+              <option value="awaiting_approval">awaiting_approval</option>
+              <option value="sending">sending</option>
+              <option value="completed">completed</option>
+              <option value="cancelled">cancelled</option>
+              <option value="stopped_by_admin">stopped_by_admin</option>
+              <option value="rejected">rejected</option>
+              <option value="error">error</option>
+            </select>
+            <button type="button" id="clearBatchDatesBtn" class="btn btn-ghost btn-sm" disabled>Clear dates</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Campaign ID</th>
+                  <th>Started (IST)</th>
+                  <th>Source</th>
+                  <th>Seq Ranges</th>
+                  <th>Contacts</th>
+                  <th>Sent / Failed / Refund</th>
+                  <th>Template</th>
+                  <th>Status</th>
+                  <th>Filter Used</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="batchTableBody"><tr><td colspan="10" class="empty-cell">No campaign batches yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- REPORTS TAB -->
       <section id="tab-reports" class="tab-panel">
         <div class="card">
@@ -743,6 +1099,32 @@
     </main>
   </div>
 
+  <!-- ADD / EDIT CONTACT MODAL -->
+  <div id="contactModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><h2 id="contactModalTitle">Add Contact</h2><p class="muted small">Saved securely under your profile.</p></div>
+        <button type="button" id="closeContactModalBtn" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <div id="contactModalError" class="inline-alert inline-alert-error hidden"></div>
+      <form id="contactModalForm">
+        <div class="field">
+          <label for="cmPhone">Phone Number (international digits, e.g. 919876543210)</label>
+          <input id="cmPhone" type="tel" required />
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="cmName">Name (optional)</label><input id="cmName" type="text" maxlength="120" /></div>
+          <div class="field"><label for="cmTag">Tag / Group (optional)</label><input id="cmTag" type="text" maxlength="60" placeholder="e.g. VIP" /></div>
+        </div>
+        <div class="field"><label for="cmNotes">Notes (optional)</label><input id="cmNotes" type="text" maxlength="240" /></div>
+        <div class="modal-actions">
+          <button type="button" id="cancelContactModalBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="saveContactModalBtn" class="btn btn-primary">Save Contact</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- CONNECTION STATUS MODAL (MINIMAL — NO IDS/TOKENS) -->
   <div id="connectionModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -766,7 +1148,7 @@
   <script>
     (() => {
       // Backend API endpoint
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzEpSwy9Z97dbvhNUBYg6VruxQ0OQUTUbYxFEfi0SBZhV5a6e76NRiAc_Ky9hzlxZQf/exec";
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbymWffaL3aXMOm6JpBlT9ba0orFjdMeFnerIwpbtMn9skTh2CE3klWHz0PQhLkalA/exec";
       const SESSION_KEY = "wacs_pages_session_token";
       const LAST_USER_KEY = "wacs_pages_last_user";
       const EMOJIS = ["🎉","🔥","✨","💥","🛍️","🎁","📣","⚡","🏷️","✅","👉","📞","💬","⏰","🚀","💎","❤️","⭐"];
@@ -783,6 +1165,7 @@
         user: null,
         messageBalance: 0,
         mode: "new",
+        recipientSource: "saved",
         localImage: null,
         csvHeaders: [],
         csvRows: [],
@@ -791,12 +1174,31 @@
         csvValidation: null,
         contactsConfirmed: false,
         confirmedPhones: [],
+        confirmedSeqs: [],
+        confirmedSource: "csv_upload",
+        confirmedFilterSummary: "",
+        // Saved contact library
+        savedContacts: [],
+        savedTags: [],
+        savedStats: { total: 0, never_sent: 0, sent_7d: 0, sent_30d: 0, tag_count: 0 },
+        contactsLoaded: false,
+        pickerSelected: new Set(),
+        pickerPage: 1,
+        libSelected: new Set(),
+        libPage: 1,
+        libImport: null,
+        editingContactSeq: null,
+        // Batch history
+        batches: [],
+        batchSummary: { total_batches: 0, total_sent: 0, total_failed: 0, covered_ranges: "", unique_seq_processed: 0, last_seq_used: 0, max_contact_seq: 0, suggested_next_seq: 0 },
+        batchesLoaded: false,
         reportRows: [],
         activeJob: null,
         lastJob: null,
         pollTimer: null,
         loadingStatus: false,
       };
+      const PAGE_SIZE = 50;
 
       function formatIstDateTime(iso) {
         if (!iso) return "";
@@ -877,9 +1279,17 @@
         state.user = null;
         state.activeJob = null;
         state.lastJob = null;
+        state.savedContacts = [];
+        state.savedTags = [];
+        state.contactsLoaded = false;
+        state.batches = [];
+        state.batchesLoaded = false;
+        state.pickerSelected.clear();
+        state.libSelected.clear();
         localStorage.removeItem(SESSION_KEY);
         stopPolling();
         $("connectionModal").classList.add("hidden");
+        $("contactModal").classList.add("hidden");
         $("appShell").classList.add("hidden");
         $("loginView").classList.remove("hidden");
         $("loginPassword").value = "";
@@ -913,6 +1323,7 @@
         updateBalanceUI(user.message_balance ?? 0);
         renderJobStatus(activeJob, lastJob);
         if (activeJob) startPolling();
+        loadSavedContacts(true, true);
       }
 
       // ---- Login & Logout ----
@@ -964,12 +1375,19 @@
       });
 
       // ---- Tabs ----
-      document.querySelectorAll(".nav-tab").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b === btn));
-          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${btn.dataset.tab}`));
-          if (btn.dataset.tab === "reports") loadReports();
+      function switchTab(tabName) {
+        document.querySelectorAll(".nav-tab").forEach((b) => {
+          const on = b.dataset.tab === tabName;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
         });
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+        if (tabName === "reports") loadReports();
+        if (tabName === "contacts") loadSavedContacts(false);
+        if (tabName === "batches") loadBatchHistory();
+      }
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
       });
 
       // ---- Validate Connection Modal ----
@@ -1143,6 +1561,786 @@
       idz.addEventListener("dragleave",()=>idz.classList.remove("dragover"));
       idz.addEventListener("drop",(e)=>{e.preventDefault();idz.classList.remove("dragover");handleImgFile(e.dataTransfer.files[0]);});
 
+      // ---- Saved Contact List, Advanced Filters & Sequence Batches ----
+      function compressSeqRangesClient(seqs) {
+        const uniq = Array.from(new Set(seqs.map(n => parseInt(n, 10)).filter(n => Number.isFinite(n) && n > 0))).sort((a, b) => a - b);
+        if (!uniq.length) return "";
+        const out = [];
+        let s = uniq[0], e = uniq[0];
+        for (let i = 1; i < uniq.length; i++) {
+          if (uniq[i] === e + 1) e = uniq[i];
+          else { out.push(s === e ? `${s}` : `${s}-${e}`); s = uniq[i]; e = uniq[i]; }
+        }
+        out.push(s === e ? `${s}` : `${s}-${e}`);
+        return out.join(", ");
+      }
+
+      function daysSinceIso(iso) {
+        if (!iso) return Infinity;
+        const ms = Date.parse(iso);
+        if (isNaN(ms)) return Infinity;
+        return (Date.now() - ms) / (24 * 60 * 60 * 1000);
+      }
+
+      function setRecipientSource(src) {
+        state.recipientSource = src === "csv" ? "csv" : "saved";
+        document.querySelectorAll(".seg-btn[data-rsrc]").forEach(b => b.classList.toggle("active", b.dataset.rsrc === state.recipientSource));
+        $("savedContactsSource").classList.toggle("hidden", state.recipientSource !== "saved");
+        $("csvUploadSource").classList.toggle("hidden", state.recipientSource !== "csv");
+        state.contactsConfirmed = false;
+        state.confirmedPhones = [];
+        state.confirmedSeqs = [];
+        state.confirmedFilterSummary = "";
+        $("contactsConfirmedBadge").className = "badge badge-neutral";
+        $("contactsConfirmedBadge").textContent = "Not confirmed";
+        if (state.recipientSource === "saved") renderPickerTable();
+        updateLaunchSummary();
+      }
+      document.querySelectorAll(".seg-btn[data-rsrc]").forEach(b => b.addEventListener("click", () => setRecipientSource(b.dataset.rsrc)));
+
+      function recomputeSavedStats() {
+        const tagSet = new Set();
+        let never = 0, s7 = 0, s30 = 0;
+        state.savedContacts.forEach(c => {
+          if (c.tag) tagSet.add(c.tag);
+          if (!c.last_sent_at) never++;
+          else {
+            const d = daysSinceIso(c.last_sent_at);
+            if (d <= 7) s7++;
+            if (d <= 30) s30++;
+          }
+        });
+        state.savedTags = Array.from(tagSet).sort();
+        state.savedStats = { total: state.savedContacts.length, never_sent: never, sent_7d: s7, sent_30d: s30, tag_count: state.savedTags.length };
+        const fillTags = (selId) => {
+          const sel = $(selId), prev = sel.value;
+          sel.innerHTML = '<option value="">All tags</option>' + state.savedTags.map(t => `<option value="${escHtml(t)}">${escHtml(t)}</option>`).join("");
+          if (state.savedTags.includes(prev)) sel.value = prev;
+        };
+        fillTags("fTag"); fillTags("libTagFilter");
+        $("cTotal").textContent = state.savedStats.total;
+        $("cNever").textContent = state.savedStats.never_sent;
+        $("cSent7").textContent = state.savedStats.sent_7d;
+        $("cSent30").textContent = state.savedStats.sent_30d;
+        $("cTags").textContent = state.savedStats.tag_count;
+      }
+
+      const UPLOAD_CHUNK_SIZE = 1500;
+      const MAX_CONTACTS_LIMIT = 20000;
+
+      function genUploadId() {
+        return "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      }
+
+      function expandCompactRows(rows) {
+        return (rows || []).map(r => ({
+          seq: Number(r[0]) || 0,
+          phone: String(r[1] || ""),
+          name: String(r[2] || ""),
+          tag: String(r[3] || ""),
+          last_sent_at: String(r[4] || ""),
+          campaign_count: Number(r[5]) || 0,
+          notes: String(r[6] || ""),
+        }));
+      }
+
+      async function loadSavedContacts(includeHistory = false, autoPickSource = false) {
+        if (state.loadingContacts) return;
+        state.loadingContacts = true;
+        try {
+          const allContacts = [];
+          let shardIdx = 0;
+          let hasMore = true;
+          let totalExpected = 0;
+          let firstBatchHistory = null;
+
+          while (hasMore) {
+            const res = await gasCall("get_contacts", {
+              shard_index: shardIdx,
+              compact: true,
+              include_history: Boolean(includeHistory && shardIdx === 0),
+            });
+            const d = res.data || {};
+            const chunk = Array.isArray(d.rows_compact)
+              ? expandCompactRows(d.rows_compact)
+              : (Array.isArray(d.contacts) ? d.contacts : []);
+            for (let i = 0; i < chunk.length; i++) allContacts.push(chunk[i]);
+
+            totalExpected = Number(d.total) || allContacts.length;
+            hasMore = Boolean(d.has_more) && shardIdx < 32; // hard safety cap
+            if (shardIdx === 0 && d.batch_history) firstBatchHistory = d.batch_history;
+
+            // Stream progressive UI update while remaining shards load
+            if (hasMore) {
+              const msg = `Loading contacts… ${allContacts.length.toLocaleString()} / ${totalExpected.toLocaleString()}`;
+              $("pickerPageInfo").textContent = msg;
+              $("libPageInfo").textContent = msg;
+            }
+            shardIdx++;
+          }
+
+          state.savedContacts = allContacts;
+          state.contactsLoaded = true;
+          const validSeqs = new Set(state.savedContacts.map(c => c.seq));
+          state.pickerSelected.forEach(s => { if (!validSeqs.has(s)) state.pickerSelected.delete(s); });
+          state.libSelected.forEach(s => { if (!validSeqs.has(s)) state.libSelected.delete(s); });
+          recomputeSavedStats();
+          if (firstBatchHistory) {
+            state.batches = firstBatchHistory.batches || [];
+            state.batchSummary = firstBatchHistory.summary || state.batchSummary;
+            state.batchesLoaded = true;
+            renderLastBatchHint();
+            renderBatchHistory();
+          }
+          const has = state.savedContacts.length > 0;
+          $("savedEmptyState").classList.toggle("hidden", has);
+          $("savedFilterWrap").classList.toggle("hidden", !has);
+          if (autoPickSource && !has) setRecipientSource("csv");
+          renderPickerTable();
+          renderLibraryTable();
+        } catch (err) {
+          showToast(err.message, "err");
+        } finally {
+          state.loadingContacts = false;
+        }
+      }
+
+      async function uploadContactsChunked(mode, listName, rawContacts, onProgress) {
+        // Pre-validate & deduplicate in browser to cut unnecessary network requests
+        const seen = new Set();
+        const clean = [];
+        let localDup = 0;
+        let localBad = 0;
+        for (let i = 0; i < rawContacts.length; i++) {
+          const item = rawContacts[i] || {};
+          const { digits, err } = normPhone(item.phone);
+          if (err) { localBad++; continue; }
+          if (seen.has(digits)) { localDup++; continue; }
+          if (clean.length >= MAX_CONTACTS_LIMIT) break;
+          seen.add(digits);
+          clean.push({
+            phone: digits,
+            name: String(item.name || "").trim(),
+            tag: String(item.tag || "").trim(),
+            notes: String(item.notes || "").trim(),
+          });
+        }
+        if (!clean.length) {
+          throw new Error("No valid unique phone numbers found to import.");
+        }
+
+        const totalChunks = Math.ceil(clean.length / UPLOAD_CHUNK_SIZE);
+        const uploadId = genUploadId();
+        let totalAdded = 0;
+        let serverDup = localDup;
+        let serverBad = localBad;
+        let limitHit = false;
+        let finalTotal = 0;
+
+        for (let cIdx = 0; cIdx < totalChunks; cIdx++) {
+          const start = cIdx * UPLOAD_CHUNK_SIZE;
+          const slice = clean.slice(start, start + UPLOAD_CHUNK_SIZE);
+          const isLast = cIdx === totalChunks - 1;
+          if (typeof onProgress === "function") {
+            onProgress(cIdx + 1, totalChunks, Math.min(start + slice.length, clean.length), clean.length);
+          }
+          const res = await gasCall("upload_contacts", {
+            mode,
+            list_name: listName,
+            upload_id: uploadId,
+            chunk_index: cIdx,
+            is_last: isLast,
+            contacts: slice,
+          });
+          const d = res.data || {};
+          totalAdded += Number(d.added) || 0;
+          serverDup += Number(d.skipped_duplicates) || 0;
+          serverBad += Number(d.skipped_invalid) || 0;
+          if (d.limit_hit) limitHit = true;
+          finalTotal = Number(d.total) || finalTotal;
+          if (limitHit && mode === "append" && !isLast) {
+            // Stop sending remaining append chunks once profile hit 20,000 cap
+            break;
+          }
+        }
+        return {
+          added: totalAdded,
+          skipped_duplicates: serverDup,
+          skipped_invalid: serverBad,
+          limit_hit: limitHit,
+          total: finalTotal,
+        };
+      }
+
+      function getPickerFiltered() {
+        const notDaysRaw = $("fNotSentDays").value.trim();
+        const notDays = notDaysRaw !== "" ? Math.max(0, Number(notDaysRaw) || 0) : 0;
+        const seqFrom = $("fSeqFrom").value.trim() !== "" ? parseInt($("fSeqFrom").value, 10) : null;
+        const seqTo = $("fSeqTo").value.trim() !== "" ? parseInt($("fSeqTo").value, 10) : null;
+        const tag = $("fTag").value;
+        const hist = $("fCampaignCount").value;
+        const q = $("fSearch").value.trim().toLowerCase();
+
+        return state.savedContacts.filter(c => {
+          if (seqFrom !== null && c.seq < seqFrom) return false;
+          if (seqTo !== null && c.seq > seqTo) return false;
+          if (tag && c.tag !== tag) return false;
+          if (hist === "never" && (c.campaign_count > 0 || c.last_sent_at)) return false;
+          if (hist === "sent" && !(c.campaign_count > 0 || c.last_sent_at)) return false;
+          if (notDays > 0 && c.last_sent_at && daysSinceIso(c.last_sent_at) < notDays) return false;
+          if (q) {
+            const hay = `${c.seq} ${c.phone} ${c.name} ${c.tag} ${c.notes}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function buildFilterSummary() {
+        const parts = [];
+        const notDays = $("fNotSentDays").value.trim();
+        const hist = $("fCampaignCount").value;
+        const sf = $("fSeqFrom").value.trim(), st = $("fSeqTo").value.trim();
+        const tag = $("fTag").value;
+        if (hist === "never") parts.push("Never sent");
+        else if (hist === "sent") parts.push("Sent before");
+        if (notDays && Number(notDays) > 0) parts.push(`Not sent in ${notDays}d`);
+        if (sf || st) parts.push(`Seq ${sf || 1}-${st || "end"}`);
+        if (tag) parts.push(`Tag: ${tag}`);
+        return parts.join(" • ");
+      }
+
+      function renderPickerTable() {
+        const has = state.savedContacts.length > 0;
+        $("savedEmptyState").classList.toggle("hidden", has);
+        $("savedFilterWrap").classList.toggle("hidden", !has);
+        if (!has) return;
+
+        const filtered = getPickerFiltered();
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        if (state.pickerPage > totalPages) state.pickerPage = totalPages;
+        const start = (state.pickerPage - 1) * PAGE_SIZE;
+        const pageRows = filtered.slice(start, start + PAGE_SIZE);
+
+        $("pStatTotal").textContent = state.savedContacts.length;
+        $("pStatMatch").textContent = filtered.length;
+        $("pStatSel").textContent = state.pickerSelected.size;
+        $("pStatNever").textContent = state.savedStats.never_sent;
+
+        const body = $("pickerTableBody");
+        if (!pageRows.length) {
+          body.innerHTML = '<tr><td colspan="7" class="empty-cell">No contacts match these filters.</td></tr>';
+        } else {
+          body.innerHTML = pageRows.map(c => {
+            const checked = state.pickerSelected.has(c.seq);
+            const sentBadge = !c.last_sent_at
+              ? '<span class="badge badge-green">Never</span>'
+              : escHtml(formatIstDateTime(c.last_sent_at));
+            return `<tr class="${checked ? "row-selected" : ""}">
+              <td class="chk-col"><input type="checkbox" class="picker-chk" data-seq="${c.seq}" ${checked ? "checked" : ""} /></td>
+              <td><code>#${c.seq}</code></td>
+              <td><code>${escHtml(c.phone)}</code></td>
+              <td>${escHtml(c.name || "—")}</td>
+              <td>${c.tag ? `<span class="badge badge-neutral">${escHtml(c.tag)}</span>` : "—"}</td>
+              <td>${sentBadge}</td>
+              <td>${c.campaign_count || 0}</td>
+            </tr>`;
+          }).join("");
+          body.querySelectorAll(".picker-chk").forEach(chk => {
+            chk.addEventListener("change", () => {
+              const s = Number(chk.dataset.seq);
+              if (chk.checked) state.pickerSelected.add(s); else state.pickerSelected.delete(s);
+              state.contactsConfirmed = false;
+              state.confirmedPhones = [];
+              $("contactsConfirmedBadge").className = "badge badge-amber";
+              $("contactsConfirmedBadge").textContent = state.pickerSelected.size ? `${state.pickerSelected.size} selected (confirm)` : "Not selected";
+              renderPickerTable();
+              updateLaunchSummary();
+            });
+          });
+        }
+
+        const pageAllChecked = pageRows.length > 0 && pageRows.every(r => state.pickerSelected.has(r.seq));
+        $("pickerPageCheck").checked = pageAllChecked;
+        $("pickerPageInfo").textContent = filtered.length ? `Showing ${start + 1}–${start + pageRows.length} of ${filtered.length} matching (Page ${state.pickerPage}/${totalPages})` : "0 matching contacts";
+        $("pickerPrevBtn").disabled = state.pickerPage <= 1;
+        $("pickerNextBtn").disabled = state.pickerPage >= totalPages;
+
+        const selArr = Array.from(state.pickerSelected);
+        const selContacts = state.savedContacts.filter(c => state.pickerSelected.has(c.seq));
+        const recentCount = selContacts.filter(c => c.last_sent_at && daysSinceIso(c.last_sent_at) < 7).length;
+        const rWarn = $("recentSentWarn");
+        if (recentCount > 0) {
+          rWarn.textContent = `Heads up: ${recentCount} selected contact(s) already received a campaign within the last 7 days.`;
+          rWarn.classList.remove("hidden");
+        } else rWarn.classList.add("hidden");
+
+        const pBal = $("pickerBalanceWarning");
+        if (selArr.length > state.messageBalance) {
+          pBal.textContent = `Last known balance is ${state.messageBalance}, but ${selArr.length} contact(s) are selected. Submitting checks the live balance.`;
+          pBal.classList.remove("hidden");
+        } else pBal.classList.add("hidden");
+
+        const rangeTxt = compressSeqRangesClient(selArr);
+        $("pickerRangePreview").textContent = selArr.length ? `Selected Seq: ${rangeTxt.slice(0, 60)}${rangeTxt.length > 60 ? "…" : ""}` : "";
+        $("confirmSavedContactsBtn").disabled = selArr.length === 0;
+      }
+
+      $("pickerPageCheck").addEventListener("change", () => {
+        const filtered = getPickerFiltered();
+        const start = (state.pickerPage - 1) * PAGE_SIZE;
+        filtered.slice(start, start + PAGE_SIZE).forEach(c => {
+          if ($("pickerPageCheck").checked) state.pickerSelected.add(c.seq); else state.pickerSelected.delete(c.seq);
+        });
+        state.contactsConfirmed = false;
+        renderPickerTable(); updateLaunchSummary();
+      });
+      $("pickerPrevBtn").addEventListener("click", () => { if (state.pickerPage > 1) { state.pickerPage--; renderPickerTable(); } });
+      $("pickerNextBtn").addEventListener("click", () => { state.pickerPage++; renderPickerTable(); });
+      ["fNotSentDays", "fSeqFrom", "fSeqTo", "fTag", "fCampaignCount", "fSearch"].forEach(id => {
+        $(id).addEventListener("input", () => { state.pickerPage = 1; renderPickerTable(); });
+        $(id).addEventListener("change", () => { state.pickerPage = 1; renderPickerTable(); });
+      });
+      document.querySelectorAll(".quick-pill[data-days]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".quick-pill[data-days]").forEach(b => b.classList.toggle("active", b === btn));
+          const val = btn.dataset.days;
+          if (val === "never") { $("fCampaignCount").value = "never"; $("fNotSentDays").value = ""; }
+          else { $("fCampaignCount").value = ""; $("fNotSentDays").value = val; }
+          state.pickerPage = 1; renderPickerTable();
+        });
+      });
+      $("selectAllFilteredBtn").addEventListener("click", () => {
+        getPickerFiltered().forEach(c => state.pickerSelected.add(c.seq));
+        state.contactsConfirmed = false;
+        renderPickerTable(); showToast(`Selected ${state.pickerSelected.size} contact(s).`, "ok");
+      });
+      $("selectFirstNBtn").addEventListener("click", () => {
+        const n = Math.max(1, parseInt($("selectFirstNInput").value, 10) || 50);
+        state.pickerSelected.clear();
+        getPickerFiltered().slice(0, n).forEach(c => state.pickerSelected.add(c.seq));
+        state.contactsConfirmed = false;
+        renderPickerTable(); showToast(`Selected first ${state.pickerSelected.size} matching contact(s).`, "ok");
+      });
+      $("clearSelectedBtn").addEventListener("click", () => {
+        state.pickerSelected.clear(); state.contactsConfirmed = false; state.confirmedPhones = []; state.confirmedSeqs = [];
+        $("contactsConfirmedBadge").className = "badge badge-neutral"; $("contactsConfirmedBadge").textContent = "Not selected";
+        renderPickerTable(); updateLaunchSummary();
+      });
+      $("resetFiltersBtn").addEventListener("click", () => {
+        $("fNotSentDays").value = ""; $("fSeqFrom").value = ""; $("fSeqTo").value = "";
+        $("fTag").value = ""; $("fCampaignCount").value = ""; $("fSearch").value = ""; $("fManualSpec").value = "";
+        document.querySelectorAll(".quick-pill[data-days]").forEach(b => b.classList.remove("active"));
+        state.pickerPage = 1; renderPickerTable();
+      });
+      $("refreshPickerContactsBtn").addEventListener("click", () => loadSavedContacts(true));
+      $("applyManualSpecBtn").addEventListener("click", () => {
+        const raw = $("fManualSpec").value.trim();
+        if (!raw) { showToast("Enter sequence ranges (e.g. 1-25, 40) or phone numbers.", "err"); return; }
+        const bySeq = new Map(state.savedContacts.map(c => [c.seq, c]));
+        const byPhone = new Map(state.savedContacts.map(c => [c.phone, c]));
+        let added = 0;
+        raw.split(/[\s,;]+/).forEach(tok => {
+          if (!tok) return;
+          const m = tok.match(/^#?(\d+)-#?(\d+)$/);
+          if (m) {
+            const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+            const lo = Math.min(a, b), hi = Math.max(a, b);
+            for (let x = lo; x <= hi; x++) {
+              if (bySeq.has(x) && !state.pickerSelected.has(x)) { state.pickerSelected.add(x); added++; }
+            }
+          } else {
+            const cleaned = tok.replace(/[^0-9]/g, "");
+            if (cleaned.length >= 7 && byPhone.has(cleaned)) {
+              const c = byPhone.get(cleaned);
+              if (!state.pickerSelected.has(c.seq)) { state.pickerSelected.add(c.seq); added++; }
+            } else if (/^\d+$/.test(cleaned)) {
+              const n = parseInt(cleaned, 10);
+              if (bySeq.has(n) && !state.pickerSelected.has(n)) { state.pickerSelected.add(n); added++; }
+            }
+          }
+        });
+        state.contactsConfirmed = false;
+        renderPickerTable();
+        showToast(added ? `Added ${added} matching contact(s) to selection.` : "No matching sequence numbers or phones found.", added ? "ok" : "err");
+      });
+      $("confirmSavedContactsBtn").addEventListener("click", () => {
+        const chosen = state.savedContacts.filter(c => state.pickerSelected.has(c.seq)).sort((a, b) => a.seq - b.seq);
+        if (!chosen.length) return;
+        state.contactsConfirmed = true;
+        state.confirmedPhones = chosen.map(c => c.phone);
+        state.confirmedSeqs = chosen.map(c => c.seq);
+        state.confirmedSource = "saved_contacts";
+        state.confirmedFilterSummary = buildFilterSummary();
+        const rText = compressSeqRangesClient(state.confirmedSeqs);
+        $("contactsConfirmedBadge").className = "badge badge-green";
+        $("contactsConfirmedBadge").textContent = `Confirmed (${chosen.length}${rText && rText.length <= 18 ? ` • #${rText}` : ""})`;
+        updateLaunchSummary();
+        showToast(`Confirmed ${chosen.length} recipient(s) from My Contacts.`, "ok");
+      });
+
+      function renderLastBatchHint() {
+        const box = $("lastBatchHint");
+        const s = state.batchSummary || {};
+        if (!state.batches.length && !s.covered_ranges) { box.classList.add("hidden"); return; }
+        const last = state.batches[0];
+        let txt = "";
+        if (last) {
+          txt = `Last batch: #${last.campaign_id} (${last.seq_ranges ? "Seq " + last.seq_ranges : last.source} • ${last.sent_count || 0}/${last.total_count || 0} sent • ${formatIstDateTime(last.started_at)})`;
+        }
+        if (s.suggested_next_seq > 0) txt += ` — Next unused starts at Seq #${s.suggested_next_seq}`;
+        $("lastBatchHintText").textContent = txt;
+        $("useNextSeqBtn").classList.toggle("hidden", !(s.suggested_next_seq > 0));
+        box.classList.remove("hidden");
+      }
+      $("useNextSeqBtn").addEventListener("click", () => {
+        const nxt = state.batchSummary && state.batchSummary.suggested_next_seq;
+        if (!nxt) return;
+        setRecipientSource("saved");
+        $("fSeqFrom").value = String(nxt);
+        $("fSeqTo").value = "";
+        state.pickerPage = 1;
+        renderPickerTable();
+        showToast(`Filtered contacts starting from Seq #${nxt}.`, "ok");
+      });
+      $("jumpBatchesBtn").addEventListener("click", () => switchTab("batches"));
+
+      // ---- My Contacts Library Tab ----
+      function getLibraryFiltered() {
+        const q = $("libSearch").value.trim().toLowerCase();
+        const tag = $("libTagFilter").value;
+        const hf = $("libHistoryFilter").value;
+        return state.savedContacts.filter(c => {
+          if (tag && c.tag !== tag) return false;
+          if (hf === "never" && (c.campaign_count > 0 || c.last_sent_at)) return false;
+          if (hf === "sent" && !(c.campaign_count > 0 || c.last_sent_at)) return false;
+          if (hf === "stale30" && c.last_sent_at && daysSinceIso(c.last_sent_at) < 30) return false;
+          if (q) {
+            const hay = `${c.seq} ${c.phone} ${c.name} ${c.tag} ${c.notes}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+      function renderLibraryTable() {
+        const rows = getLibraryFiltered();
+        const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+        if (state.libPage > totalPages) state.libPage = totalPages;
+        const start = (state.libPage - 1) * PAGE_SIZE;
+        const pageRows = rows.slice(start, start + PAGE_SIZE);
+        const body = $("libTableBody");
+        if (!pageRows.length) {
+          body.innerHTML = '<tr><td colspan="9" class="empty-cell">No matching contacts. Upload a CSV or click + Add Contact.</td></tr>';
+        } else {
+          body.innerHTML = pageRows.map(c => {
+            const checked = state.libSelected.has(c.seq);
+            return `<tr class="${checked ? "row-selected" : ""}">
+              <td class="chk-col"><input type="checkbox" class="lib-chk" data-seq="${c.seq}" ${checked ? "checked" : ""} /></td>
+              <td><code>#${c.seq}</code></td>
+              <td><code>${escHtml(c.phone)}</code></td>
+              <td>${escHtml(c.name || "—")}</td>
+              <td>${c.tag ? `<span class="badge badge-neutral">${escHtml(c.tag)}</span>` : "—"}</td>
+              <td>${c.last_sent_at ? escHtml(formatIstDateTime(c.last_sent_at)) : '<span class="badge badge-green">Never</span>'}</td>
+              <td>${c.campaign_count || 0}</td>
+              <td class="cell-truncate" title="${escHtml(c.notes || "")}">${escHtml(c.notes || "—")}</td>
+              <td>
+                <button type="button" class="btn btn-secondary btn-xs lib-edit-btn" data-seq="${c.seq}">Edit</button>
+                <button type="button" class="btn btn-danger btn-xs lib-del-btn" data-seq="${c.seq}">Delete</button>
+              </td>
+            </tr>`;
+          }).join("");
+          body.querySelectorAll(".lib-chk").forEach(chk => {
+            chk.addEventListener("change", () => {
+              const s = Number(chk.dataset.seq);
+              if (chk.checked) state.libSelected.add(s); else state.libSelected.delete(s);
+              renderLibraryTable();
+            });
+          });
+          body.querySelectorAll(".lib-edit-btn").forEach(b => {
+            b.addEventListener("click", () => {
+              const c = state.savedContacts.find(x => x.seq === Number(b.dataset.seq));
+              if (c) openContactModal(c);
+            });
+          });
+          body.querySelectorAll(".lib-del-btn").forEach(b => {
+            b.addEventListener("click", async () => {
+              const s = Number(b.dataset.seq);
+              if (!confirm(`Delete contact #${s} from your profile?`)) return;
+              try {
+                const res = await gasCall("delete_contacts", { seqs: [s] });
+                state.libSelected.delete(s); state.pickerSelected.delete(s);
+                showToast(res.message || "Contact deleted.", "ok");
+                loadSavedContacts(false);
+              } catch (err) { showToast(err.message, "err"); }
+            });
+          });
+        }
+        $("libPageCheck").checked = pageRows.length > 0 && pageRows.every(r => state.libSelected.has(r.seq));
+        $("libUseInCampaignBtn").disabled = state.libSelected.size === 0;
+        $("libDeleteSelectedBtn").disabled = state.libSelected.size === 0;
+        $("libPageInfo").textContent = rows.length ? `Showing ${start + 1}–${start + pageRows.length} of ${rows.length} (Page ${state.libPage}/${totalPages})` : "0 contacts";
+        $("libPrevBtn").disabled = state.libPage <= 1;
+        $("libNextBtn").disabled = state.libPage >= totalPages;
+      }
+      $("libPageCheck").addEventListener("change", () => {
+        const rows = getLibraryFiltered();
+        const start = (state.libPage - 1) * PAGE_SIZE;
+        rows.slice(start, start + PAGE_SIZE).forEach(c => {
+          if ($("libPageCheck").checked) state.libSelected.add(c.seq); else state.libSelected.delete(c.seq);
+        });
+        renderLibraryTable();
+      });
+      $("libPrevBtn").addEventListener("click", () => { if (state.libPage > 1) { state.libPage--; renderLibraryTable(); } });
+      $("libNextBtn").addEventListener("click", () => { state.libPage++; renderLibraryTable(); });
+      ["libSearch", "libTagFilter", "libHistoryFilter"].forEach(id => {
+        $(id).addEventListener("input", () => { state.libPage = 1; renderLibraryTable(); });
+        $(id).addEventListener("change", () => { state.libPage = 1; renderLibraryTable(); });
+      });
+      $("refreshMyContactsBtn").addEventListener("click", () => loadSavedContacts(false));
+      $("libUseInCampaignBtn").addEventListener("click", () => {
+        state.pickerSelected = new Set(state.libSelected);
+        switchTab("campaign");
+        setRecipientSource("saved");
+        renderPickerTable();
+        showToast(`Loaded ${state.pickerSelected.size} contact(s) into Campaign selector. Click Confirm Selected Recipients.`, "ok");
+      });
+      $("libDeleteSelectedBtn").addEventListener("click", async () => {
+        const seqs = Array.from(state.libSelected);
+        if (!seqs.length || !confirm(`Delete ${seqs.length} selected contact(s) from your profile?`)) return;
+        try {
+          const res = await gasCall("delete_contacts", { seqs });
+          state.libSelected.clear();
+          showToast(res.message || "Deleted contacts.", "ok");
+          loadSavedContacts(false);
+        } catch (err) { showToast(err.message, "err"); }
+      });
+      $("libExportBtn").addEventListener("click", () => {
+        const rows = getLibraryFiltered();
+        if (!rows.length) { showToast("No contacts to export.", "err"); return; }
+        const esc = v => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+        const hdr = ["seq", "phone", "name", "tag", "last_sent_ist", "campaign_count", "notes"];
+        const csv = [hdr.join(","), ...rows.map(c => [c.seq, c.phone, c.name, c.tag, formatIstDateTime(c.last_sent_at), c.campaign_count, c.notes].map(esc).join(","))].join("\n") + "\n";
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = "my_contacts.csv"; a.click(); URL.revokeObjectURL(a.href);
+      });
+
+      // Library CSV Import
+      function guessCol(headers, patterns) {
+        for (const p of patterns) {
+          const hit = headers.find(h => h.toLowerCase().replace(/[^a-z0-9]+/g, "_").includes(p));
+          if (hit) return hit;
+        }
+        return "";
+      }
+      async function handleLibFile(file) {
+        if (!file) return;
+        try {
+          const { headers, records } = parseCsv(await file.text());
+          state.libImport = { fileName: file.name, headers, records };
+          $("libFileName").textContent = file.name;
+          $("libRowSummary").textContent = `• ${records.length} row(s), ${headers.length} column(s)`;
+          const opts = ['<option value="">(None)</option>', ...headers.map(h => `<option value="${escHtml(h)}">${escHtml(h)}</option>`)].join("");
+          $("libColPhone").innerHTML = headers.map(h => `<option value="${escHtml(h)}">${escHtml(h)}</option>`).join("");
+          $("libColName").innerHTML = opts; $("libColTag").innerHTML = opts; $("libColNotes").innerHTML = opts;
+          const cands = detectPhoneCols(headers, records);
+          $("libColPhone").value = cands[0].column;
+          $("libColName").value = guessCol(headers, ["full_name", "customer_name", "name", "first_name"]);
+          $("libColTag").value = guessCol(headers, ["tag", "group", "segment", "category", "label"]);
+          $("libColNotes").value = guessCol(headers, ["note", "comment", "remark"]);
+          $("libImportPreview").textContent = `Ready to import up to ${records.length} row(s).`;
+          $("libImportPanel").classList.remove("hidden");
+        } catch (err) { showToast(err.message, "err"); }
+      }
+      $("libCsvFileInput").addEventListener("change", (e) => handleLibFile(e.target.files[0]));
+      const ldz = $("libDropzone");
+      ldz.addEventListener("dragover", (e) => { e.preventDefault(); ldz.classList.add("dragover"); });
+      ldz.addEventListener("dragleave", () => ldz.classList.remove("dragover"));
+      ldz.addEventListener("drop", (e) => { e.preventDefault(); ldz.classList.remove("dragover"); handleLibFile(e.dataTransfer.files[0]); });
+      $("libClearImportBtn").addEventListener("click", () => { state.libImport = null; $("libCsvFileInput").value = ""; $("libImportPanel").classList.add("hidden"); });
+      $("libImportBtn").addEventListener("click", async () => {
+        if (!state.libImport) return;
+        const pCol = $("libColPhone").value, nCol = $("libColName").value, tCol = $("libColTag").value, ntCol = $("libColNotes").value;
+        const defTag = $("libDefaultTag").value.trim();
+        const mode = $("libImportMode").value;
+        if (mode === "replace" && !confirm("Replace your contact list? (Campaign history dates for matching phone numbers will be preserved.)")) return;
+        const contacts = state.libImport.records.map(r => ({
+          phone: String(r[pCol] || "").trim(),
+          name: nCol ? String(r[nCol] || "").trim() : "",
+          tag: (tCol ? String(r[tCol] || "").trim() : "") || defTag,
+          notes: ntCol ? String(r[ntCol] || "").trim() : "",
+        }));
+        const btn = $("libImportBtn");
+        btn.disabled = true; btn.textContent = "Importing…";
+        const prevEl = $("libImportPreview");
+        try {
+          const summary = await uploadContactsChunked(mode, state.libImport.fileName, contacts, (cur, tot, doneRows, totalRows) => {
+            btn.textContent = `Importing ${cur}/${tot}…`;
+            prevEl.textContent = `Uploading batch ${cur}/${tot} (${doneRows.toLocaleString()} / ${totalRows.toLocaleString()} contacts)…`;
+          });
+          const msg = `Imported ${summary.added.toLocaleString()} contact(s)` +
+            (summary.skipped_duplicates ? `, ${summary.skipped_duplicates} duplicate(s) skipped` : "") +
+            (summary.skipped_invalid ? `, ${summary.skipped_invalid} invalid skipped` : "") +
+            (summary.limit_hit ? " (max 20,000 limit reached)" : "") +
+            `. Total: ${summary.total.toLocaleString()}.`;
+          showToast(msg, "ok");
+          state.libImport = null; $("libCsvFileInput").value = ""; $("libImportPanel").classList.add("hidden");
+          loadSavedContacts(true);
+        } catch (err) {
+          prevEl.textContent = `Import failed: ${err.message}`;
+          showToast(err.message, "err");
+        } finally {
+          btn.disabled = false; btn.textContent = "Import to My Contacts";
+        }
+      });
+
+      // Add / Edit Single Contact Modal
+      function openContactModal(contact = null) {
+        state.editingContactSeq = contact ? contact.seq : null;
+        $("contactModalTitle").textContent = contact ? `Edit Contact #${contact.seq}` : "Add Contact";
+        $("contactModalError").classList.add("hidden");
+        $("cmPhone").value = contact ? contact.phone : "";
+        $("cmName").value = contact ? (contact.name || "") : "";
+        $("cmTag").value = contact ? (contact.tag || "") : "";
+        $("cmNotes").value = contact ? (contact.notes || "") : "";
+        $("contactModal").classList.remove("hidden");
+      }
+      function closeContactModal() { $("contactModal").classList.add("hidden"); state.editingContactSeq = null; }
+      $("openAddContactBtn").addEventListener("click", () => openContactModal(null));
+      $("closeContactModalBtn").addEventListener("click", closeContactModal);
+      $("cancelContactModalBtn").addEventListener("click", closeContactModal);
+      $("contactModal").addEventListener("click", (e) => { if (e.target === $("contactModal")) closeContactModal(); });
+      $("contactModalForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = $("contactModalError"); errBox.classList.add("hidden");
+        const payload = {
+          phone: $("cmPhone").value.trim(),
+          name: $("cmName").value.trim(),
+          tag: $("cmTag").value.trim(),
+          notes: $("cmNotes").value.trim(),
+        };
+        const btn = $("saveContactModalBtn"); btn.disabled = true; btn.textContent = "Saving…";
+        try {
+          const action = state.editingContactSeq ? "update_contact" : "add_contact";
+          if (state.editingContactSeq) payload.seq = state.editingContactSeq;
+          const res = await gasCall(action, payload);
+          showToast(res.message || "Saved.", "ok");
+          closeContactModal();
+          loadSavedContacts(false);
+        } catch (err) {
+          errBox.textContent = err.message; errBox.classList.remove("hidden");
+        } finally { btn.disabled = false; btn.textContent = "Save Contact"; }
+      });
+
+      // ---- Batch History Tab ----
+      async function loadBatchHistory() {
+        try {
+          const res = await gasCall("get_batch_history", {});
+          state.batches = (res.data && Array.isArray(res.data.batches)) ? res.data.batches : [];
+          state.batchSummary = (res.data && res.data.summary) ? res.data.summary : state.batchSummary;
+          state.batchesLoaded = true;
+          renderLastBatchHint();
+          renderBatchHistory();
+        } catch (err) { showToast(err.message, "err"); }
+      }
+      function renderBatchHistory() {
+        const s = state.batchSummary || {};
+        $("bTotal").textContent = s.total_batches || 0;
+        $("bSent").textContent = s.total_sent || 0;
+        $("bUniqueSeq").textContent = s.unique_seq_processed || 0;
+        $("bNextSeq").textContent = s.suggested_next_seq > 0 ? `#${s.suggested_next_seq}` : "—";
+        const nxtBtn = $("startNextBatchBtn");
+        if (s.suggested_next_seq > 0) {
+          nxtBtn.textContent = `Start Next Batch (Seq #${s.suggested_next_seq}+)`;
+          nxtBtn.classList.remove("hidden");
+        } else nxtBtn.classList.add("hidden");
+
+        const chipWrap = $("coveredRangesList");
+        if (s.covered_ranges) {
+          chipWrap.innerHTML = s.covered_ranges.split(",").map(r => `<span class="range-chip">Seq ${escHtml(r.trim())}</span>`).join("");
+          $("batchCoverageHint").textContent = s.max_contact_seq ? `Contacts up to Seq #${s.max_contact_seq}` : "";
+        } else {
+          chipWrap.innerHTML = '<span class="muted small">No sequence batches recorded yet.</span>';
+          $("batchCoverageHint").textContent = "";
+        }
+
+        const q = $("batchSearch").value.trim().toLowerCase();
+        const stF = $("batchStatusFilter").value;
+        const from = $("batchFromDate").value, to = $("batchToDate").value;
+        $("clearBatchDatesBtn").disabled = !from && !to;
+
+        const filtered = state.batches.filter(b => {
+          if (stF && String(b.status || "").toLowerCase() !== stF) return false;
+          if (from || to) {
+            const dStr = b.started_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(b.started_at)) : "";
+            if (!dStr) return false;
+            if (from && dStr < from) return false;
+            if (to && dStr > to) return false;
+          }
+          if (q) {
+            const hay = `${b.campaign_id} ${b.template_name} ${b.seq_ranges} ${b.filter_summary} ${b.status}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const body = $("batchTableBody");
+        if (!filtered.length) {
+          body.innerHTML = '<tr><td colspan="10" class="empty-cell">No matching campaign batches.</td></tr>';
+          return;
+        }
+        body.innerHTML = filtered.map(b => {
+          const st = String(b.status || "").toLowerCase();
+          const cls = st === "completed" ? "badge-green" : ["rejected","error","stopped_by_admin","cancelled"].includes(st) ? "badge-red" : "badge-amber";
+          const nextStart = b.seq_end ? (Number(b.seq_end) + 1) : 0;
+          return `<tr>
+            <td><code>${escHtml(b.campaign_id)}</code></td>
+            <td>${escHtml(formatIstDateTime(b.started_at))}</td>
+            <td><span class="badge badge-neutral">${b.source === "saved_contacts" ? "My Contacts" : "CSV Upload"}</span></td>
+            <td>${b.seq_ranges ? `<code>${escHtml(b.seq_ranges)}</code>` : '<span class="muted">—</span>'}</td>
+            <td>${b.total_count || 0}</td>
+            <td><span class="text-green">${b.sent_count || 0}</span> / <span class="text-red">${b.failed_count || 0}</span> / <span class="text-blue">${b.refund_count || 0}</span></td>
+            <td class="cell-truncate" title="${escHtml(b.template_name || "")}">${escHtml(b.template_name || "—")}</td>
+            <td><span class="badge ${cls}">${escHtml(st)}</span></td>
+            <td class="cell-truncate" title="${escHtml(b.filter_summary || "")}">${escHtml(b.filter_summary || "—")}</td>
+            <td>${nextStart ? `<button type="button" class="btn btn-secondary btn-xs batch-next-btn" data-start="${nextStart}">Target #${nextStart}+</button>` : `<button type="button" class="btn btn-ghost btn-xs batch-rep-btn" data-cid="${escHtml(b.campaign_id)}">Report</button>`}</td>
+          </tr>`;
+        }).join("");
+        body.querySelectorAll(".batch-next-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const nxt = btn.dataset.start;
+            switchTab("campaign");
+            setRecipientSource("saved");
+            $("fSeqFrom").value = nxt;
+            $("fSeqTo").value = "";
+            state.pickerPage = 1;
+            renderPickerTable();
+            showToast(`Filtered contacts starting from Seq #${nxt}.`, "ok");
+          });
+        });
+        body.querySelectorAll(".batch-rep-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            $("reportSearch").value = btn.dataset.cid;
+            switchTab("reports");
+          });
+        });
+      }
+      $("refreshBatchesBtn").addEventListener("click", loadBatchHistory);
+      $("startNextBatchBtn").addEventListener("click", () => {
+        const nxt = state.batchSummary && state.batchSummary.suggested_next_seq;
+        if (!nxt) return;
+        switchTab("campaign");
+        setRecipientSource("saved");
+        $("fSeqFrom").value = String(nxt);
+        $("fSeqTo").value = "";
+        state.pickerPage = 1;
+        renderPickerTable();
+      });
+      ["batchSearch", "batchStatusFilter", "batchFromDate", "batchToDate"].forEach(id => {
+        $(id).addEventListener("input", renderBatchHistory);
+        $(id).addEventListener("change", renderBatchHistory);
+      });
+      $("clearBatchDatesBtn").addEventListener("click", () => { $("batchFromDate").value = ""; $("batchToDate").value = ""; renderBatchHistory(); });
+
       // ---- Client-Side RFC-4180 CSV Parser, Auto-Detector & Deduplicator ----
       function parseCsv(text) {
         const rows = []; let row = [], cell = "", inQ = false;
@@ -1284,10 +2482,30 @@
       $("confirmContactsBtn").addEventListener("click",()=>{
         if (!state.csvValidation || !state.csvValidation.valid_phones.length) return;
         state.contactsConfirmed = true; state.confirmedPhones = [...state.csvValidation.valid_phones];
+        state.confirmedSeqs = []; state.confirmedSource = "csv_upload"; state.confirmedFilterSummary = `CSV: ${state.csvFileName || "upload"}`;
         $("contactsConfirmedBadge").className = "badge badge-green";
         $("contactsConfirmedBadge").textContent = `Confirmed (${state.confirmedPhones.length})`;
         updateLaunchSummary();
         showToast(`Confirmed ${state.confirmedPhones.length} number(s).`, "ok");
+      });
+      $("saveCsvToProfileBtn").addEventListener("click", async () => {
+        if (!state.csvValidation || !state.csvValidation.valid_phones.length) { showToast("No valid numbers to save.", "err"); return; }
+        const btn = $("saveCsvToProfileBtn");
+        btn.disabled = true; btn.textContent = "Saving…";
+        try {
+          const summary = await uploadContactsChunked(
+            "append",
+            state.csvFileName || "Uploaded CSV",
+            state.csvValidation.valid_phones.map(p => ({ phone: p })),
+            (cur, tot) => { btn.textContent = `Saving ${cur}/${tot}…`; }
+          );
+          const msg = `Saved ${summary.added.toLocaleString()} new contact(s)` +
+            (summary.skipped_duplicates ? `, ${summary.skipped_duplicates} duplicate(s) skipped` : "") +
+            (summary.limit_hit ? " (max 20,000 limit reached)" : "") + ".";
+          showToast(msg, "ok");
+          loadSavedContacts(true);
+        } catch (err) { showToast(err.message, "err"); }
+        finally { btn.disabled = false; btn.textContent = "Save to My Contacts"; }
       });
       $("downloadCleanCsvBtn").addEventListener("click",()=>{
         if (!state.csvValidation) return;
@@ -1405,6 +2623,9 @@
 
         const payload = {
           mode: state.mode,
+          source: state.confirmedSource || "csv_upload",
+          contact_seqs: state.confirmedSeqs || [],
+          filter_summary: state.confirmedFilterSummary || "",
           image_base64: state.localImage.base64,
           image_filename: state.localImage.filename,
           phones: state.confirmedPhones,

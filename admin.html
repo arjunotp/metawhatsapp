@@ -513,8 +513,141 @@
       margin-top: 14px;
     }
 
+    /* Admin Tabs & Monitor */
+    .nav-tabs {
+      display: flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+    .nav-tab {
+      border: 0;
+      background: transparent;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 19px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .tab-count.live { background: var(--warn-soft); color: var(--warn); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .metrics-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .active-camp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 12px;
+    }
+    .camp-card {
+      border: 1px solid #fde68a;
+      background: #fffdf7;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .camp-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .camp-card-title { font-weight: 700; font-size: 14px; }
+    .camp-card-meta { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+    .progress-bar { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 5px; }
+    .progress-fill { height: 100%; background: var(--primary); transition: width 0.3s ease; }
+    .progress-labels { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px; }
+    .camp-last-log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      background: #0f172a;
+      color: #cbd5e1;
+      padding: 6px 9px;
+      border-radius: 7px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .camp-card-actions { display: flex; gap: 7px; justify-content: flex-end; flex-wrap: wrap; }
+    .monitor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .switch-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+    .switch-row input { width: 15px; height: 15px; accent-color: var(--primary); }
+    .modal-card-lg { max-width: 860px; max-height: 88vh; display: flex; flex-direction: column; }
+    .modal-scroll { overflow-y: auto; flex: 1; min-height: 160px; }
+    .log-console {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.55;
+      max-height: 380px;
+      overflow-y: auto;
+    }
+    .log-line { margin-bottom: 4px; word-break: break-word; }
+    .log-line.warning { color: #fcd34d; }
+    .log-line.error { color: #fca5a5; }
+    .log-time { color: #64748b; margin-right: 7px; }
+    .code-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #334155;
+    }
+    .badge-neutral { background: #f1f5f9; color: #475569; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+    .section-gap { margin-top: 16px; }
+
     @media (max-width: 900px) {
       .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metrics-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .filter-row { grid-template-columns: 1fr; }
       .grid-2 { grid-template-columns: 1fr; }
     }
@@ -570,9 +703,19 @@
           </div>
         </div>
 
+        <nav class="nav-tabs" role="tablist">
+          <button type="button" class="nav-tab active" data-tab="users" role="tab" aria-selected="true">Users &amp; Billing</button>
+          <button type="button" class="nav-tab" data-tab="sessions" role="tab" aria-selected="false">
+            Active Sessions <span id="sessionsTabBadge" class="tab-count">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="campaigns" role="tab" aria-selected="false">
+            Campaigns &amp; Logs <span id="campaignsTabBadge" class="tab-count">0</span>
+          </button>
+        </nav>
+
         <div class="topbar-actions">
           <span class="admin-chip" id="adminChip">Admin</span>
-          <button type="button" id="reloadBtn" class="btn btn-secondary btn-sm">Reload CSV</button>
+          <button type="button" id="reloadBtn" class="btn btn-secondary btn-sm">Reload Users</button>
           <button type="button" id="topSaveBtn" class="btn btn-primary btn-sm" disabled>Save Changes</button>
           <button type="button" id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
         </div>
@@ -580,6 +723,8 @@
     </header>
 
     <main class="container">
+      <!-- USERS & BILLING TAB -->
+      <section id="tab-users" class="tab-panel active">
       <div class="metrics">
         <div class="metric"><span>Total Users</span><strong id="mTotal">0</strong></div>
         <div class="metric"><span>Enabled</span><strong id="mEnabled" class="text-green">0</strong></div>
@@ -647,6 +792,128 @@
           </table>
         </div>
       </div>
+      </section>
+
+      <!-- ACTIVE SESSIONS TAB -->
+      <section id="tab-sessions" class="tab-panel">
+        <div class="metrics-4">
+          <div class="metric"><span>Active Sessions</span><strong id="sTotal">0</strong></div>
+          <div class="metric"><span>Unique Users Online</span><strong id="sUnique" class="text-green">0</strong></div>
+          <div class="metric"><span>Admin Sessions</span><strong id="sAdmins" class="text-blue">0</strong></div>
+          <div class="metric"><span>User Sessions</span><strong id="sUsers">0</strong></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Active User Sessions</h2>
+              <p id="sessionsMeta">View live signed-in sessions and terminate access immediately.</p>
+            </div>
+            <div class="monitor-toolbar">
+              <label class="switch-row" for="autoRefreshToggle">
+                <input id="autoRefreshToggle" type="checkbox" />
+                <span>Auto-refresh (30s)</span>
+              </label>
+              <button type="button" id="refreshSessionsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <div class="filter-row" style="grid-template-columns: minmax(0, 1fr) 160px;">
+            <input id="sessionSearch" type="search" placeholder="Search by username or session ID..." />
+            <select id="sessionRoleFilter">
+              <option value="">All roles</option>
+              <option value="user">User only</option>
+              <option value="admin">Admin only</option>
+            </select>
+          </div>
+
+          <div id="sessionsError" class="alert alert-error hidden"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Session ID</th>
+                  <th>Signed In (IST)</th>
+                  <th>Last Active (IST)</th>
+                  <th>Expires (IST)</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="sessionsTbody">
+                <tr><td colspan="7" class="empty-cell">No active sessions loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAMPAIGNS & LOGS TAB -->
+      <section id="tab-campaigns" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Active / Running Campaigns</h2>
+              <p id="campaignsMeta">Monitor execution progress across all users and stop running campaigns anytime (unsent messages are refunded).</p>
+            </div>
+            <div class="monitor-toolbar">
+              <button type="button" id="refreshCampaignsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <div id="campaignsError" class="alert alert-error hidden"></div>
+          <div id="activeCampaignsEmpty" class="alert alert-info">No active campaigns running right now.</div>
+          <div id="activeCampaignsGrid" class="active-camp-grid hidden"></div>
+        </div>
+
+        <div class="card section-gap">
+          <div class="card-head">
+            <div>
+              <h2>All Recent Campaigns</h2>
+              <p>Review execution history, sequence ranges, delivery counts, and inspect per-user logs.</p>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <input id="campSearch" type="search" placeholder="Search campaign ID, user, template, or seq range..." />
+            <select id="campUserFilter"><option value="">All users</option></select>
+            <select id="campStatusFilter">
+              <option value="">All statuses</option>
+              <option value="awaiting_approval">awaiting_approval</option>
+              <option value="sending">sending</option>
+              <option value="completed">completed</option>
+              <option value="cancelled">cancelled</option>
+              <option value="stopped_by_admin">stopped_by_admin</option>
+              <option value="rejected">rejected</option>
+              <option value="error">error</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Campaign ID</th>
+                  <th>User</th>
+                  <th>Template</th>
+                  <th>Seq Range</th>
+                  <th>Status</th>
+                  <th>Sent / Failed / Total</th>
+                  <th>Refunded</th>
+                  <th>Started (IST)</th>
+                  <th>Finished (IST)</th>
+                  <th>Logs</th>
+                </tr>
+              </thead>
+              <tbody id="recentCampaignsTbody">
+                <tr><td colspan="10" class="empty-cell">No campaigns loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -655,6 +922,57 @@
     <span id="saveBarText">1 unsaved change</span>
     <button type="button" id="discardBtn" class="btn btn-ghost btn-sm" style="color:#e2e8f0;border-color:#334155;">Discard</button>
     <button type="button" id="saveBtn" class="btn btn-primary btn-sm">Save to CSV</button>
+  </div>
+
+  <!-- CAMPAIGN EXECUTION LOGS MODAL -->
+  <div id="logsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="logsModalTitle">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <div>
+          <h2 id="logsModalTitle">Campaign Execution Logs</h2>
+          <p id="logsModalSub">Loading…</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="exportLogsCsvBtn" class="btn btn-secondary btn-sm">Export CSV</button>
+          <button type="button" id="closeLogsModalBtn" class="btn btn-sm btn-ghost">Close</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+        <div class="nav-tabs" role="tablist">
+          <button type="button" class="nav-tab active" data-logtab="activity">Activity Timeline</button>
+          <button type="button" class="nav-tab" data-logtab="recipients">Recipient Logs</button>
+        </div>
+        <input id="logRecipientSearch" type="search" placeholder="Filter phone, status, or error..." class="hidden" style="max-width:260px;" />
+      </div>
+
+      <div id="logsError" class="alert alert-error hidden"></div>
+
+      <div class="modal-scroll">
+        <div id="logPanelActivity">
+          <div id="logConsoleBox" class="log-console">No activity logs recorded.</div>
+        </div>
+        <div id="logPanelRecipients" class="hidden">
+          <div class="table-wrap">
+            <table style="min-width:680px;">
+              <thead>
+                <tr>
+                  <th>Time (IST)</th>
+                  <th>Event</th>
+                  <th>Phone</th>
+                  <th>Status</th>
+                  <th>Message ID</th>
+                  <th>Error</th>
+                </tr>
+              </thead>
+              <tbody id="logRecipientsTbody">
+                <tr><td colspan="6" class="empty-cell">No recipient logs.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- CREATE NEW USER MODAL -->
@@ -729,7 +1047,7 @@
   <script>
     (() => {
       // Backend API endpoint
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzEpSwy9Z97dbvhNUBYg6VruxQ0OQUTUbYxFEfi0SBZhV5a6e76NRiAc_Ky9hzlxZQf/exec";
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbymWffaL3aXMOm6JpBlT9ba0orFjdMeFnerIwpbtMn9skTh2CE3klWHz0PQhLkalA/exec";
       const LAST_USER_KEY = "wacs_admin_last_user";
       const ADMIN_SESSION_KEY = "wacs_admin_session_token";
 
@@ -747,6 +1065,15 @@
         loadingBilling: false,
         billingCache: null,
         billingCachedAt: 0,
+        // Live monitoring state
+        activeTab: "users",
+        activeSessions: [],
+        activeCampaigns: [],
+        recentCampaigns: [],
+        loadingOverview: false,
+        autoRefreshTimer: null,
+        modalLogRows: [],
+        modalLogMeta: { username: "", campaign_id: "" },
       };
 
       function formatIstDateTime(iso) {
@@ -1054,7 +1381,500 @@
         $("appView").classList.remove("hidden");
         $("tableError").classList.add("hidden");
         renderTable();
+        loadOverview(true);
       }
+
+      // ---- Admin Tabs ----
+      function switchAdminTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll("header .nav-tab[data-tab]").forEach((b) => {
+          const on = b.dataset.tab === tab;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+        if (tab === "sessions" || tab === "campaigns") loadOverview(false);
+      }
+      document.querySelectorAll("header .nav-tab[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchAdminTab(btn.dataset.tab));
+      });
+
+      function makeBadge(text, cls) {
+        const span = document.createElement("span");
+        span.className = `badge ${cls}`;
+        span.textContent = text;
+        return span;
+      }
+
+      function makeCode(text) {
+        const span = document.createElement("span");
+        span.className = "code-chip";
+        span.textContent = text;
+        return span;
+      }
+
+      function statusBadgeClass(st) {
+        const s = String(st || "").toLowerCase();
+        if (s === "completed" || s === "sent" || s === "approved") return "badge-green";
+        if (["rejected", "error", "failed", "stopped_by_admin", "cancelled"].includes(s)) return "badge-red";
+        if (s === "refunded") return "badge-blue";
+        return "badge-amber";
+      }
+
+      async function loadOverview(silent = false) {
+        if (!state.sessionToken || state.loadingOverview) return;
+        state.loadingOverview = true;
+        if (!silent) {
+          $("sessionsError").classList.add("hidden");
+          $("campaignsError").classList.add("hidden");
+          $("refreshSessionsBtn").disabled = true;
+          $("refreshCampaignsBtn").disabled = true;
+        }
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_get_overview",
+            session_token: state.sessionToken,
+          });
+          const d = res.data || {};
+          state.activeSessions = Array.isArray(d.active_sessions) ? d.active_sessions : [];
+          state.activeCampaigns = Array.isArray(d.active_campaigns) ? d.active_campaigns : [];
+          state.recentCampaigns = Array.isArray(d.recent_campaigns) ? d.recent_campaigns : [];
+          if (d.checked_at) {
+            const stamp = `Last updated: ${formatIstDateTime(d.checked_at)}`;
+            $("sessionsMeta").textContent = `View live signed-in sessions and terminate access immediately. • ${stamp}`;
+            $("campaignsMeta").textContent = `Monitor execution progress across all users and stop running campaigns anytime (unsent messages are refunded). • ${stamp}`;
+          }
+          renderSessions();
+          renderCampaigns();
+          if (!silent) showToast("Refreshed live monitor data.", "ok");
+        } catch (err) {
+          if (!silent) {
+            $("sessionsError").textContent = err.message;
+            $("sessionsError").classList.remove("hidden");
+            $("campaignsError").textContent = err.message;
+            $("campaignsError").classList.remove("hidden");
+            showToast(err.message, "err");
+          }
+        } finally {
+          state.loadingOverview = false;
+          $("refreshSessionsBtn").disabled = false;
+          $("refreshCampaignsBtn").disabled = false;
+        }
+      }
+
+      function renderSessions() {
+        const all = state.activeSessions;
+        const uniqueUsers = new Set(all.map((s) => s.username)).size;
+        const adminCount = all.filter((s) => s.role === "admin").length;
+        $("sTotal").textContent = String(all.length);
+        $("sUnique").textContent = String(uniqueUsers);
+        $("sAdmins").textContent = String(adminCount);
+        $("sUsers").textContent = String(all.length - adminCount);
+        $("sessionsTabBadge").textContent = String(all.length);
+
+        const q = $("sessionSearch").value.trim().toLowerCase();
+        const rf = $("sessionRoleFilter").value;
+        const filtered = all.filter((s) => {
+          if (rf && s.role !== rf) return false;
+          if (q && !String(s.username || "").toLowerCase().includes(q) && !String(s.session_id || "").toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const countsByUser = {};
+        all.forEach((s) => { countsByUser[s.username] = (countsByUser[s.username] || 0) + 1; });
+
+        const tbody = $("sessionsTbody");
+        tbody.textContent = "";
+        if (!filtered.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 7;
+          td.className = "empty-cell";
+          td.textContent = "No active sessions match your filter.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        filtered.forEach((sess) => {
+          const tr = document.createElement("tr");
+
+          const tdU = document.createElement("td");
+          const strong = document.createElement("strong");
+          strong.textContent = sess.username;
+          tdU.appendChild(strong);
+          if (sess.is_current) {
+            const cur = document.createElement("span");
+            cur.className = "self-tag";
+            cur.style.marginLeft = "6px";
+            cur.textContent = "(Current)";
+            tdU.appendChild(cur);
+          }
+
+          const tdRole = document.createElement("td");
+          tdRole.appendChild(makeBadge(sess.role || "user", sess.role === "admin" ? "badge-blue" : "badge-neutral"));
+
+          const tdSid = document.createElement("td");
+          tdSid.appendChild(makeCode(sess.session_id || "—"));
+
+          const tdCr = document.createElement("td");
+          tdCr.textContent = formatIstDateTime(sess.created_at) || "—";
+
+          const tdLa = document.createElement("td");
+          tdLa.textContent = formatIstDateTime(sess.last_seen_at) || "—";
+
+          const tdEx = document.createElement("td");
+          tdEx.textContent = formatIstDateTime(sess.expires_at) || "—";
+
+          const tdAct = document.createElement("td");
+          tdAct.style.whiteSpace = "nowrap";
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex";
+          wrap.style.gap = "6px";
+
+          if (sess.is_current) {
+            wrap.appendChild(makeBadge("Current", "badge-green"));
+          } else {
+            const termBtn = document.createElement("button");
+            termBtn.type = "button";
+            termBtn.className = "btn btn-danger btn-xs";
+            termBtn.textContent = "Terminate";
+            termBtn.addEventListener("click", () => terminateSession({ session_id: sess.session_id }, `Terminate session ${sess.session_id} for "${sess.username}"?`));
+            wrap.appendChild(termBtn);
+
+            if ((countsByUser[sess.username] || 0) > 1) {
+              const allBtn = document.createElement("button");
+              allBtn.type = "button";
+              allBtn.className = "btn btn-secondary btn-xs";
+              allBtn.textContent = "End All";
+              allBtn.addEventListener("click", () => terminateSession({ username: sess.username }, `Terminate ALL sessions for "${sess.username}"?`));
+              wrap.appendChild(allBtn);
+            }
+          }
+          tdAct.appendChild(wrap);
+
+          tr.appendChild(tdU);
+          tr.appendChild(tdRole);
+          tr.appendChild(tdSid);
+          tr.appendChild(tdCr);
+          tr.appendChild(tdLa);
+          tr.appendChild(tdEx);
+          tr.appendChild(tdAct);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function terminateSession(payload, confirmMsg) {
+        if (!confirm(confirmMsg)) return;
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_terminate_session",
+            session_token: state.sessionToken,
+            ...payload,
+          });
+          if (res.data && Array.isArray(res.data.active_sessions)) {
+            state.activeSessions = res.data.active_sessions;
+            renderSessions();
+          }
+          showToast(res.message || "Session terminated.", "ok");
+        } catch (err) {
+          showToast(err.message, "err");
+        }
+      }
+
+      function renderCampaigns() {
+        const active = state.activeCampaigns;
+        const badge = $("campaignsTabBadge");
+        badge.textContent = String(active.length);
+        badge.classList.toggle("live", active.length > 0);
+
+        $("activeCampaignsEmpty").classList.toggle("hidden", active.length > 0);
+        const grid = $("activeCampaignsGrid");
+        grid.textContent = "";
+        grid.classList.toggle("hidden", active.length === 0);
+
+        active.forEach((job) => {
+          const card = document.createElement("div");
+          card.className = "camp-card";
+
+          const head = document.createElement("div");
+          head.className = "camp-card-head";
+          const titleWrap = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "camp-card-title";
+          title.textContent = `${job.username} — #${job.id}`;
+          titleWrap.appendChild(title);
+          const sub = document.createElement("div");
+          sub.className = "small muted";
+          sub.textContent = job.template_name || "(template pending)";
+          titleWrap.appendChild(sub);
+          head.appendChild(titleWrap);
+          head.appendChild(makeBadge(job.phase === "awaiting_approval" ? `approval: ${job.approval_status || "PENDING"}` : (job.phase || "running"), "badge-amber"));
+          card.appendChild(head);
+
+          const meta = document.createElement("div");
+          meta.className = "camp-card-meta";
+          const m1 = document.createElement("div");
+          m1.textContent = `Started: ${formatIstDateTime(job.started_at)} • Updated: ${formatIstDateTime(job.updated_at)}`;
+          const m2 = document.createElement("div");
+          m2.textContent = `Source: ${job.source === "saved_contacts" ? "My Contacts" : "CSV Upload"}${job.seq_ranges ? ` • Seq ${job.seq_ranges}` : ""}`;
+          meta.appendChild(m1);
+          meta.appendChild(m2);
+          card.appendChild(meta);
+
+          const proc = (job.sent_count || 0) + (job.failed_count || 0);
+          const tot = job.total_count || 0;
+          const pct = tot ? Math.min(100, Math.round((proc / tot) * 100)) : 0;
+          const pbar = document.createElement("div");
+          pbar.className = "progress-bar";
+          const pfill = document.createElement("div");
+          pfill.className = "progress-fill";
+          pfill.style.width = `${pct}%`;
+          pbar.appendChild(pfill);
+          card.appendChild(pbar);
+
+          const plab = document.createElement("div");
+          plab.className = "progress-labels";
+          const plLeft = document.createElement("span");
+          plLeft.textContent = `${proc} / ${tot} processed (${pct}%)`;
+          const plRight = document.createElement("span");
+          plRight.className = "muted";
+          plRight.textContent = `${job.sent_count || 0} accepted • ${job.failed_count || 0} failed`;
+          plab.appendChild(plLeft);
+          plab.appendChild(plRight);
+          card.appendChild(plab);
+
+          if (job.logs && job.logs.length) {
+            const last = job.logs[job.logs.length - 1];
+            const logLine = document.createElement("div");
+            logLine.className = "camp-last-log";
+            logLine.textContent = `[${formatIstDateTime(last.time)}] ${last.message}`;
+            card.appendChild(logLine);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "camp-card-actions";
+          const logsBtn = document.createElement("button");
+          logsBtn.type = "button";
+          logsBtn.className = "btn btn-secondary btn-sm";
+          logsBtn.textContent = "View Logs";
+          logsBtn.addEventListener("click", () => openLogsModal(job.username, job.id));
+          const stopBtn = document.createElement("button");
+          stopBtn.type = "button";
+          stopBtn.className = "btn btn-danger btn-sm";
+          stopBtn.textContent = "Stop Campaign";
+          stopBtn.addEventListener("click", () => stopCampaign(job.username, job.id, stopBtn));
+          actions.appendChild(logsBtn);
+          actions.appendChild(stopBtn);
+          card.appendChild(actions);
+
+          grid.appendChild(card);
+        });
+
+        // Populate user filter dropdown
+        const userSel = $("campUserFilter");
+        const prevUser = userSel.value;
+        const users = Array.from(new Set(state.recentCampaigns.map((c) => c.username).filter(Boolean))).sort();
+        userSel.textContent = "";
+        const optAll = document.createElement("option");
+        optAll.value = ""; optAll.textContent = "All users";
+        userSel.appendChild(optAll);
+        users.forEach((u) => {
+          const o = document.createElement("option");
+          o.value = u; o.textContent = u;
+          userSel.appendChild(o);
+        });
+        if (users.includes(prevUser)) userSel.value = prevUser;
+
+        // Recent campaigns table
+        const q = $("campSearch").value.trim().toLowerCase();
+        const uf = $("campUserFilter").value;
+        const sf = $("campStatusFilter").value;
+        const rows = state.recentCampaigns.filter((c) => {
+          if (uf && c.username !== uf) return false;
+          if (sf && String(c.status || "").toLowerCase() !== sf) return false;
+          if (q) {
+            const hay = `${c.campaign_id} ${c.username} ${c.template_name} ${c.seq_ranges} ${c.status}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const tbody = $("recentCampaignsTbody");
+        tbody.textContent = "";
+        if (!rows.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 10;
+          td.className = "empty-cell";
+          td.textContent = "No campaigns match your filters.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        rows.forEach((c) => {
+          const tr = document.createElement("tr");
+          const tdId = document.createElement("td"); tdId.appendChild(makeCode(c.campaign_id));
+          const tdU = document.createElement("td"); const us = document.createElement("strong"); us.textContent = c.username; tdU.appendChild(us);
+          const tdT = document.createElement("td"); tdT.textContent = c.template_name || "—"; tdT.style.maxWidth = "200px"; tdT.style.overflow = "hidden"; tdT.style.textOverflow = "ellipsis"; tdT.style.whiteSpace = "nowrap"; tdT.title = c.template_name || "";
+          const tdSeq = document.createElement("td"); if (c.seq_ranges) tdSeq.appendChild(makeCode(c.seq_ranges)); else tdSeq.textContent = "—";
+          const tdSt = document.createElement("td"); tdSt.appendChild(makeBadge(c.status || "unknown", statusBadgeClass(c.status)));
+          const tdPr = document.createElement("td"); tdPr.textContent = `${c.sent_count || 0} / ${c.failed_count || 0} / ${c.total_count || 0}`;
+          const tdRef = document.createElement("td"); tdRef.textContent = String(c.refund_count || 0);
+          const tdS = document.createElement("td"); tdS.textContent = formatIstDateTime(c.started_at) || "—"; tdS.style.whiteSpace = "nowrap";
+          const tdF = document.createElement("td"); tdF.textContent = c.finished_at ? formatIstDateTime(c.finished_at) : "—"; tdF.style.whiteSpace = "nowrap";
+          const tdA = document.createElement("td");
+          const lBtn = document.createElement("button");
+          lBtn.type = "button"; lBtn.className = "btn btn-secondary btn-xs"; lBtn.textContent = "Logs";
+          lBtn.addEventListener("click", () => openLogsModal(c.username, c.campaign_id));
+          tdA.appendChild(lBtn);
+
+          [tdId, tdU, tdT, tdSeq, tdSt, tdPr, tdRef, tdS, tdF, tdA].forEach((td) => tr.appendChild(td));
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function stopCampaign(username, campaignId, btnEl) {
+        if (!confirm(`Stop campaign #${campaignId} for "${username}"?\nUnsent messages will be refunded automatically.`)) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Stopping…"; }
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_stop_campaign",
+            session_token: state.sessionToken,
+            username,
+            campaign_id: campaignId,
+          });
+          showToast(res.message || "Campaign stopped.", "ok");
+          loadOverview(true);
+        } catch (err) {
+          showToast(err.message, "err");
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Stop Campaign"; }
+        }
+      }
+
+      function switchLogModalTab(name) {
+        document.querySelectorAll("#logsModal .nav-tab[data-logtab]").forEach((b) => b.classList.toggle("active", b.dataset.logtab === name));
+        $("logPanelActivity").classList.toggle("hidden", name !== "activity");
+        $("logPanelRecipients").classList.toggle("hidden", name !== "recipients");
+        $("logRecipientSearch").classList.toggle("hidden", name !== "recipients");
+      }
+      document.querySelectorAll("#logsModal .nav-tab[data-logtab]").forEach((b) => {
+        b.addEventListener("click", () => switchLogModalTab(b.dataset.logtab));
+      });
+
+      function renderModalRecipients() {
+        const q = $("logRecipientSearch").value.trim().toLowerCase();
+        const rows = state.modalLogRows.filter((r) => {
+          if (!q) return true;
+          return `${r.phone} ${r.event} ${r.delivery_status} ${r.message_id} ${r.error_message}`.toLowerCase().includes(q);
+        });
+        const tbody = $("logRecipientsTbody");
+        tbody.textContent = "";
+        if (!rows.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6; td.className = "empty-cell"; td.textContent = "No recipient execution logs found.";
+          tr.appendChild(td); tbody.appendChild(tr);
+          return;
+        }
+        rows.forEach((r) => {
+          const tr = document.createElement("tr");
+          const tdT = document.createElement("td"); tdT.textContent = formatIstDateTime(r.updated_at); tdT.style.whiteSpace = "nowrap";
+          const tdE = document.createElement("td"); tdE.textContent = r.event || "—";
+          const tdP = document.createElement("td"); tdP.appendChild(makeCode(r.phone || "—"));
+          const tdS = document.createElement("td"); tdS.appendChild(makeBadge(r.delivery_status || "unknown", statusBadgeClass(r.delivery_status)));
+          const tdM = document.createElement("td"); tdM.appendChild(makeCode((r.message_id || "").slice(0, 22) || "—"));
+          const tdEr = document.createElement("td"); tdEr.textContent = r.error_message || "—";
+          [tdT, tdE, tdP, tdS, tdM, tdEr].forEach((td) => tr.appendChild(td));
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function openLogsModal(username, campaignId) {
+        state.modalLogMeta = { username, campaign_id: campaignId };
+        state.modalLogRows = [];
+        $("logsModalTitle").textContent = `Campaign Logs — #${campaignId}`;
+        $("logsModalSub").textContent = `User: ${username} • Loading…`;
+        $("logsError").classList.add("hidden");
+        $("logRecipientSearch").value = "";
+        $("logConsoleBox").textContent = "Loading activity logs…";
+        switchLogModalTab("activity");
+        $("logsModal").classList.remove("hidden");
+
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_get_user_logs",
+            session_token: state.sessionToken,
+            username,
+            campaign_id: campaignId,
+            limit: 300,
+          });
+          const d = res.data || {};
+          const logs = Array.isArray(d.activity_logs) ? d.activity_logs : [];
+          state.modalLogRows = Array.isArray(d.rows) ? d.rows : [];
+          $("logsModalSub").textContent = `User: ${username} • ${state.modalLogRows.length} recipient log row(s)` + (d.total_rows > state.modalLogRows.length ? ` (of ${d.total_rows})` : "");
+
+          const box = $("logConsoleBox");
+          box.textContent = "";
+          if (!logs.length) {
+            box.textContent = "No activity timeline entries stored for this campaign.";
+          } else {
+            logs.forEach((l) => {
+              const div = document.createElement("div");
+              div.className = `log-line ${l.level === "error" ? "error" : l.level === "warning" ? "warning" : ""}`;
+              const t = document.createElement("span");
+              t.className = "log-time";
+              t.textContent = formatIstDateTime(l.time);
+              div.appendChild(t);
+              div.appendChild(document.createTextNode(String(l.message || "")));
+              box.appendChild(div);
+            });
+          }
+          renderModalRecipients();
+        } catch (err) {
+          $("logsError").textContent = err.message;
+          $("logsError").classList.remove("hidden");
+          $("logsModalSub").textContent = `User: ${username}`;
+        }
+      }
+
+      function closeLogsModal() { $("logsModal").classList.add("hidden"); }
+      $("closeLogsModalBtn").addEventListener("click", closeLogsModal);
+      $("logsModal").addEventListener("click", (e) => { if (e.target === $("logsModal")) closeLogsModal(); });
+      $("logRecipientSearch").addEventListener("input", renderModalRecipients);
+      $("exportLogsCsvBtn").addEventListener("click", () => {
+        if (!state.modalLogRows.length) { showToast("No recipient rows to export.", "err"); return; }
+        const esc = (v) => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+        const hdr = ["timestamp_ist", "campaign_id", "event", "template_name", "phone", "delivery_status", "message_id", "error_message"];
+        const csv = [hdr.join(","), ...state.modalLogRows.map((r) => [formatIstDateTime(r.updated_at), r.campaign_id, r.event, r.template_name, r.phone, r.delivery_status, r.message_id, r.error_message].map(esc).join(","))].join("\n") + "\n";
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = `logs_${state.modalLogMeta.username}_${state.modalLogMeta.campaign_id}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      $("refreshSessionsBtn").addEventListener("click", () => loadOverview(false));
+      $("refreshCampaignsBtn").addEventListener("click", () => loadOverview(false));
+      ["sessionSearch", "sessionRoleFilter"].forEach((id) => {
+        $(id).addEventListener("input", renderSessions);
+        $(id).addEventListener("change", renderSessions);
+      });
+      ["campSearch", "campUserFilter", "campStatusFilter"].forEach((id) => {
+        $(id).addEventListener("input", renderCampaigns);
+        $(id).addEventListener("change", renderCampaigns);
+      });
+      $("autoRefreshToggle").addEventListener("change", () => {
+        if (state.autoRefreshTimer) { clearInterval(state.autoRefreshTimer); state.autoRefreshTimer = null; }
+        if ($("autoRefreshToggle").checked) {
+          state.autoRefreshTimer = setInterval(() => {
+            if (document.visibilityState === "visible" && (state.activeTab === "sessions" || state.activeTab === "campaigns")) {
+              loadOverview(true);
+            }
+          }, 30000);
+        }
+      });
 
       function formatMoneyObj(m) {
         if (!m || m.amount === null || m.amount === undefined || m.amount === "") return "Not provided by Meta";
@@ -1167,6 +1987,12 @@
         state.users = [];
         state.revealedRows.clear();
         localStorage.removeItem(ADMIN_SESSION_KEY);
+        if (state.autoRefreshTimer) { clearInterval(state.autoRefreshTimer); state.autoRefreshTimer = null; }
+        $("autoRefreshToggle").checked = false;
+        state.activeSessions = [];
+        state.activeCampaigns = [];
+        state.recentCampaigns = [];
+        closeLogsModal();
         resetBillingUI(true);
         closeNewUserModal();
         $("appView").classList.add("hidden");
