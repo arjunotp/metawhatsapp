@@ -1238,7 +1238,7 @@
   <script>
     (() => {
       // Backend API endpoint
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxIYK8r-bQlx81UW61lvv6Uy7HtKNoXtBR4eARh1Dvn01MsWZuxoayl0ok9lbQkkF2v/exec";
+      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbx1IUbJpfqn_tR6R0jz6CePrlLulbDjHkK6ph3o-c5tgKcw65EXs3fFt-fjtGRH4-zD/exec";
       const SESSION_KEY = "wacs_pages_session_token";
       const LAST_USER_KEY = "wacs_pages_last_user";
       const EMOJIS = ["🎉","🔥","✨","💥","🛍️","🎁","📣","⚡","🏷️","✅","👉","📞","💬","⏰","🚀","💎","❤️","⭐"];
@@ -2918,6 +2918,10 @@
         $("clearReportDatesBtn").disabled = !from && !to;
         const badge = $("liveTrackingBadge");
 
+        let cfLiveConnected = false;
+        let cfClicksCount = 0;
+        let cfLinksCount = 0;
+
         // Primary path: direct live query from Cloudflare Worker + D1 (0 Apps Script calls!)
         if (state.reportToken && state.webhookBaseUrl) {
           try {
@@ -2930,42 +2934,56 @@
             });
             const data = await resp.json();
             if (resp.ok && data && data.success) {
+              cfLiveConnected = true;
               const d = data.data || {};
-              state.reportRows = Array.isArray(d.rows) ? d.rows : [];
+              const cfRows = Array.isArray(d.rows) ? d.rows : [];
               const c = d.counts || {};
               const f = d.funnel || {};
-              const tot = Number(c.total) || 0;
-              const pct = (n) => tot ? `${Math.round((n / tot) * 100)}%` : "";
-              $("mTotal").textContent = tot.toLocaleString();
-              $("mSent").textContent = (f.sent ?? c.sent ?? 0).toLocaleString();
-              $("mSentPct").textContent = pct(f.sent ?? c.sent ?? 0);
-              $("mDelivered").textContent = (f.delivered ?? c.delivered ?? 0).toLocaleString();
-              $("mDeliveredPct").textContent = pct(f.delivered ?? c.delivered ?? 0);
-              $("mRead").textContent = (f.read ?? c.read ?? 0).toLocaleString();
-              $("mReadPct").textContent = pct(f.read ?? c.read ?? 0);
-              $("mFailed").textContent = (c.failed || 0).toLocaleString();
-              $("mQueuedNote").textContent = "";
-              $("mClicks").textContent = (f.clicks || 0).toLocaleString();
-              $("mClicksNote").textContent = (d.links && d.links.length) ? `${d.links.length} link(s)` : "";
-              badge.className = "badge badge-green";
-              badge.textContent = "Live Tracking Active";
+              cfClicksCount = Number(f.clicks) || 0;
+              cfLinksCount = (d.links && d.links.length) ? d.links.length : 0;
               $("toggleClicksBtn").classList.remove("hidden");
               $("openSuppressionsBtn").classList.remove("hidden");
               $("openSuppressionsBtn").textContent = `Suppressed (${Number(d.suppressions_count || 0)})`;
               renderClicksTable(d.links || []);
-              renderReportTable();
-              return;
+
+              // Only short-circuit when D1 actually has matching event rows;
+              // otherwise fall through to standard logs so campaigns are never hidden!
+              if (cfRows.length > 0) {
+                state.reportRows = cfRows;
+                const tot = Number(c.total) || 0;
+                const pct = (n) => tot ? `${Math.round((n / tot) * 100)}%` : "";
+                $("mTotal").textContent = tot.toLocaleString();
+                $("mSent").textContent = (f.sent ?? c.sent ?? 0).toLocaleString();
+                $("mSentPct").textContent = pct(f.sent ?? c.sent ?? 0);
+                $("mDelivered").textContent = (f.delivered ?? c.delivered ?? 0).toLocaleString();
+                $("mDeliveredPct").textContent = pct(f.delivered ?? c.delivered ?? 0);
+                $("mRead").textContent = (f.read ?? c.read ?? 0).toLocaleString();
+                $("mReadPct").textContent = pct(f.read ?? c.read ?? 0);
+                $("mFailed").textContent = (c.failed || 0).toLocaleString();
+                $("mQueuedNote").textContent = "";
+                $("mClicks").textContent = cfClicksCount.toLocaleString();
+                $("mClicksNote").textContent = cfLinksCount ? `${cfLinksCount} link(s)` : "";
+                badge.className = "badge badge-green";
+                badge.textContent = "Live Tracking Active";
+                renderReportTable();
+                return;
+              }
             }
           } catch (_) {
             // Fall through smoothly to standard logs if unreachable
           }
         }
 
-        // Fallback path: standard campaign logs from backend
-        badge.className = "badge badge-neutral";
-        badge.textContent = "Standard Logs";
-        $("toggleClicksBtn").classList.add("hidden");
-        $("openSuppressionsBtn").classList.add("hidden");
+        // Fallback path: standard campaign logs from backend (also used when D1 has 0 rows yet)
+        if (cfLiveConnected) {
+          badge.className = "badge badge-amber";
+          badge.textContent = "Live Ready • Standard Logs";
+        } else {
+          badge.className = "badge badge-neutral";
+          badge.textContent = "Standard Logs";
+          $("toggleClicksBtn").classList.add("hidden");
+          $("openSuppressionsBtn").classList.add("hidden");
+        }
         try {
           const res = await gasCall("get_reports", {
             latest: $("latestOnlyToggle").checked,
@@ -2983,8 +3001,8 @@
           $("mReadPct").textContent = "";
           $("mFailed").textContent = (c.failed || 0).toLocaleString();
           $("mQueuedNote").textContent = c.queued ? `${c.queued} queued` : (c.refunded ? `${c.refunded} refunded` : "");
-          $("mClicks").textContent = "—";
-          $("mClicksNote").textContent = "";
+          $("mClicks").textContent = cfLiveConnected ? cfClicksCount.toLocaleString() : "—";
+          $("mClicksNote").textContent = (cfLiveConnected && cfLinksCount) ? `${cfLinksCount} link(s)` : "";
           renderReportTable();
         } catch (err) { showToast(err.message, "err"); }
       }
