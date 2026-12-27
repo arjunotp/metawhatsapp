@@ -457,6 +457,37 @@
       .filter-row-dates { grid-template-columns: 1fr; }
       .filter-grid, .filter-grid-3 { grid-template-columns: 1fr; }
     }
+    /* Inbox & Auto-Replies */
+    .tab-unread-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 5px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 700; }
+    .inbox-shell { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface); min-height: 540px; }
+    .inbox-sidebar { border-right: 1px solid var(--border); display: flex; flex-direction: column; background: #f8fafc; min-height: 0; }
+    .inbox-sidebar-search { padding: 10px; border-bottom: 1px solid var(--border); }
+    .inbox-conv-list { flex: 1; overflow-y: auto; max-height: 520px; }
+    .inbox-conv-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; padding: 11px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font-family: inherit; }
+    .inbox-conv-item:hover { background: #eef2ff; }
+    .inbox-conv-item.active { background: #e0f2fe; box-shadow: inset 3px 0 0 #0ea5e9; }
+    .inbox-conv-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .inbox-conv-name { font-weight: 700; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inbox-conv-time { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+    .inbox-conv-preview { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .inbox-conv-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inbox-unread-dot { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #16a34a; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .inbox-thread-pane { display: flex; flex-direction: column; min-height: 0; background: #f1f5f9; }
+    .inbox-thread-head { padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .inbox-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; max-height: 410px; min-height: 300px; }
+    .msg-bubble { max-width: 78%; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; word-wrap: break-word; white-space: pre-wrap; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+    .msg-in { align-self: flex-start; background: #fff; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg-out { align-self: flex-end; background: #dcfce7; border: 1px solid #bbf7d0; border-bottom-right-radius: 4px; }
+    .msg-meta { font-size: 10px; color: #64748b; margin-top: 4px; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+    .msg-in .msg-meta { justify-content: flex-start; }
+    .inbox-composer { padding: 10px 12px; background: #fff; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-end; }
+    .inbox-composer textarea { flex: 1; min-height: 42px; max-height: 120px; resize: vertical; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 13px; }
+    .auto-rule-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #f8fafc; margin-bottom: 12px; }
+    .auto-rule-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; margin-top: 8px; flex-wrap: wrap; }
+    @media (max-width: 820px) {
+      .inbox-shell { grid-template-columns: 1fr; }
+      .inbox-sidebar { border-right: 0; border-bottom: 1px solid var(--border); max-height: 260px; }
+    }
   </style>
 </head>
 <body>
@@ -514,6 +545,7 @@
           <button class="nav-tab" data-tab="contacts" role="tab" aria-selected="false">My Contacts</button>
           <button class="nav-tab" data-tab="batches" role="tab" aria-selected="false">Batch History</button>
           <button class="nav-tab" data-tab="reports" role="tab" aria-selected="false">Delivery Report</button>
+          <button class="nav-tab" data-tab="inbox" role="tab" aria-selected="false">Inbox<span id="inboxUnreadBadge" class="tab-unread-badge hidden">0</span></button>
         </nav>
 
         <div class="topbar-right">
@@ -1156,6 +1188,9 @@
 
           <div class="filter-row-dates">
             <input id="reportSearch" type="search" placeholder="Search phone, template, campaign ID, or error..." />
+            <select id="reportCampaignFilter" style="min-width:190px;">
+              <option value="">All campaigns</option>
+            </select>
             <div class="date-filter-field"><label for="reportFromDate">From</label><input id="reportFromDate" type="date" /></div>
             <div class="date-filter-field"><label for="reportToDate">To</label><input id="reportToDate" type="date" /></div>
             <select id="reportStatusFilter">
@@ -1167,14 +1202,58 @@
               <option value="queued">queued</option>
               <option value="refunded">refunded</option>
             </select>
-            <button type="button" id="clearReportDatesBtn" class="btn btn-ghost btn-sm" disabled>Clear dates</button>
+            <button type="button" id="clearReportDatesBtn" class="btn btn-ghost btn-sm" disabled>Clear filters</button>
           </div>
+          <div id="reportCampaignSummary" class="inline-alert inline-alert-info hidden" style="margin-top:10px;margin-bottom:0;"></div>
 
           <div class="table-wrap mt-12">
             <table class="data-table">
               <thead><tr><th>Phone</th><th>Template</th><th>Status</th><th>Campaign ID</th><th>Message ID</th><th>Error</th><th>Updated</th></tr></thead>
               <tbody id="reportTableBody"><tr><td colspan="7" class="empty-cell">No records yet.</td></tr></tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- INBOX TAB -->
+      <section id="tab-inbox" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Inbox</h2>
+              <p class="muted small">View received customer replies, respond directly, and configure automatic replies (IST).</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="openAutoRepliesBtn" class="btn btn-secondary btn-sm">Auto-Replies</button>
+              <button type="button" id="refreshInboxBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <div class="inbox-shell">
+            <div class="inbox-sidebar">
+              <div class="inbox-sidebar-search">
+                <input id="inboxSearch" type="search" placeholder="Search phone, name, or campaign..." />
+              </div>
+              <div id="inboxConvList" class="inbox-conv-list">
+                <div class="empty-cell" style="padding:24px 12px;">No conversations yet.</div>
+              </div>
+            </div>
+            <div class="inbox-thread-pane">
+              <div id="inboxThreadHead" class="inbox-thread-head">
+                <div>
+                  <strong id="inboxActiveTitle">Select a conversation</strong>
+                  <div id="inboxActiveSub" class="muted small" style="margin:0;">Customer replies will appear here automatically.</div>
+                </div>
+                <span id="inboxWindowBadge" class="badge badge-neutral hidden">—</span>
+              </div>
+              <div id="inboxMessages" class="inbox-messages">
+                <div class="empty-cell" style="margin:auto;">Pick a conversation on the left to view messages and reply.</div>
+              </div>
+              <form id="inboxReplyForm" class="inbox-composer">
+                <textarea id="inboxReplyText" placeholder="Type your reply… (Enter to send, Shift+Enter for new line)" maxlength="4096" disabled></textarea>
+                <button type="submit" id="inboxSendBtn" class="btn btn-primary" disabled>Send Reply</button>
+              </form>
+            </div>
           </div>
         </div>
       </section>
@@ -1204,6 +1283,59 @@
           <button type="submit" id="saveContactModalBtn" class="btn btn-primary">Save Contact</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- AUTO-REPLIES MODAL (GLOBAL & PER-CAMPAIGN) -->
+  <div id="autoRepliesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:720px;max-height:90vh;overflow-y:auto;">
+      <div class="modal-head">
+        <div>
+          <h2>Automatic Replies</h2>
+          <p class="muted small">Per-campaign replies take priority over your global reply. STOP / opt-out messages are never auto-replied.</p>
+        </div>
+        <button type="button" id="closeAutoRepliesBtn" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+
+      <div class="auto-rule-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <strong>Global Auto-Reply</strong>
+          <label class="switch-row" for="arGlobalEnabled"><input id="arGlobalEnabled" type="checkbox" /><span>Enabled</span></label>
+        </div>
+        <div class="field mb-0">
+          <label for="arGlobalText">Message</label>
+          <textarea id="arGlobalText" rows="3" maxlength="4096" placeholder="Thanks for contacting Looco's Pizza! Our team will reply shortly."></textarea>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <div class="date-filter-field"><label for="arGlobalCooldown">Cooldown (mins)</label><input id="arGlobalCooldown" type="number" min="0" max="10080" value="60" style="width:90px;" /></div>
+          <button type="button" id="arSaveGlobalBtn" class="btn btn-primary btn-sm">Save Global Reply</button>
+        </div>
+      </div>
+
+      <div class="auto-rule-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <strong>Per-Campaign Auto-Reply</strong>
+          <label class="switch-row" for="arCampEnabled"><input id="arCampEnabled" type="checkbox" checked /><span>Enabled</span></label>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div class="field mb-0">
+            <label for="arCampSelect">Campaign</label>
+            <select id="arCampSelect"><option value="">Select a campaign…</option></select>
+          </div>
+          <div class="field mb-0">
+            <label for="arCampCooldown">Cooldown (mins)</label>
+            <input id="arCampCooldown" type="number" min="0" max="10080" value="60" />
+          </div>
+        </div>
+        <div class="field mb-0">
+          <label for="arCampText">Campaign Reply Message</label>
+          <textarea id="arCampText" rows="3" maxlength="4096" placeholder="Thanks for replying to our offer! Reply ORDER or call us at +919633880969."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button type="button" id="arSaveCampBtn" class="btn btn-primary btn-sm">Save Campaign Reply</button>
+        </div>
+        <div id="arCampRulesList" style="margin-top:10px;"></div>
+      </div>
     </div>
   </div>
 
@@ -1305,6 +1437,11 @@
         batchSummary: { total_batches: 0, total_sent: 0, total_failed: 0, covered_ranges: "", unique_seq_processed: 0, last_seq_used: 0, max_contact_seq: 0, suggested_next_seq: 0 },
         batchesLoaded: false,
         reportRows: [],
+        reportCampaigns: [],
+        inboxConvs: [],
+        inboxActivePhone: "",
+        inboxActiveCampaignId: "",
+        inboxSearchTimer: null,
         activeJob: null,
         lastJob: null,
         pollTimer: null,
@@ -1493,6 +1630,7 @@
         renderJobStatus(activeJob, lastJob);
         if (activeJob) startPolling();
         loadSavedContacts(true, true);
+        if (state.reportToken && state.webhookBaseUrl) refreshInboxUnreadBadge();
       }
 
       // ---- Login & Logout ----
@@ -1554,6 +1692,7 @@
         if (tabName === "reports") loadReports();
         if (tabName === "contacts") loadSavedContacts(false);
         if (tabName === "batches") loadBatchHistory();
+        if (tabName === "inbox") loadInboxConversations();
       }
       document.querySelectorAll(".nav-tab").forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -3334,11 +3473,35 @@
         } catch (err) { showToast(err.message, "err"); }
       });
 
-      // ---- Delivery Reports (Live Cloudflare Worker + D1, with fallback) ----
+      // ---- Delivery Reports (Live tracking + Campaign filter, with fallback) ----
+      function populateCampaignFilterDropdown(campaigns) {
+        const sel = $("reportCampaignFilter");
+        const prev = sel.value;
+        const list = Array.isArray(campaigns) ? campaigns : [];
+        if (list.length) state.reportCampaigns = list;
+        const opts = ['<option value="">All campaigns</option>'];
+        const seen = new Set();
+        (state.reportCampaigns || []).forEach(c => {
+          const cid = String(c.campaign_id || "").trim();
+          if (!cid || seen.has(cid)) return;
+          seen.add(cid);
+          const tpl = String(c.template_name || "").slice(0, 32);
+          const tot = c.total ? ` (${Number(c.total).toLocaleString()})` : "";
+          opts.push(`<option value="${escHtml(cid)}">#${escHtml(cid)} — ${escHtml(tpl || "Campaign")}${escHtml(tot)}</option>`);
+        });
+        sel.innerHTML = opts.join("");
+        if (prev && seen.has(prev)) sel.value = prev;
+        else if (prev) {
+          sel.insertAdjacentHTML("beforeend", `<option value="${escHtml(prev)}">#${escHtml(prev)}</option>`);
+          sel.value = prev;
+        }
+      }
       function getFilteredReportRows() {
         const q = $("reportSearch").value.trim().toLowerCase();
         const st = $("reportStatusFilter").value;
+        const cid = $("reportCampaignFilter").value;
         return state.reportRows.filter(r => {
+          if (cid && String(r.campaign_id || "") !== cid) return false;
           if (st && (r.delivery_status || "").toLowerCase() !== st) return false;
           if (!q) return true;
           return ["phone","template_name","campaign_id","message_id","error_message","delivery_status"].some(k => String(r[k]||"").toLowerCase().includes(q));
@@ -3365,21 +3528,31 @@
           return `<tr><td><code>${escHtml(l.campaign_id||"")}</code></td><td class="cell-truncate">${escHtml(l.template_name||"—")}</td><td><code>${escHtml(shortUrl)}</code></td><td class="cell-truncate" title="${escHtml(l.target_url||"")}">${escHtml(l.target_url||"—")}</td><td><strong class="text-blue">${Number(l.click_count||0).toLocaleString()}</strong></td><td>${l.last_clicked_at ? escHtml(formatIstDateTime(l.last_clicked_at)) : "—"}</td></tr>`;
         }).join("");
       }
+      function updateReportCampaignBanner(campaignId, total, sent, delivered, read, failed, clicks) {
+        const box = $("reportCampaignSummary");
+        if (!campaignId) { box.classList.add("hidden"); return; }
+        const pct = (n) => total ? `${Math.round((n / total) * 100)}%` : "0%";
+        const meta = (state.reportCampaigns || []).find(x => x.campaign_id === campaignId);
+        const tpl = meta && meta.template_name ? ` (${meta.template_name})` : "";
+        box.textContent = `Campaign #${campaignId}${tpl} — Total: ${total.toLocaleString()} | Sent: ${sent.toLocaleString()} (${pct(sent)}) | Delivered: ${delivered.toLocaleString()} (${pct(delivered)}) | Read: ${read.toLocaleString()} (${pct(read)}) | Failed: ${failed.toLocaleString()} (${pct(failed)}) | Link Clicks: ${clicks.toLocaleString()}`;
+        box.classList.remove("hidden");
+      }
       async function loadReports() {
         const from = $("reportFromDate").value, to = $("reportToDate").value;
-        $("clearReportDatesBtn").disabled = !from && !to;
+        const selectedCampaign = $("reportCampaignFilter").value;
+        $("clearReportDatesBtn").disabled = !from && !to && !selectedCampaign && !$("reportStatusFilter").value;
         const badge = $("liveTrackingBadge");
 
         let cfLiveConnected = false;
         let cfClicksCount = 0;
         let cfLinksCount = 0;
 
-        // Primary path: direct live query from Cloudflare Worker + D1 (0 Apps Script calls!)
         if (state.reportToken && state.webhookBaseUrl) {
           try {
             const qs = new URLSearchParams();
             if (from) qs.set("from_date", from);
             if (to) qs.set("to_date", to);
+            if (selectedCampaign) qs.set("campaign_id", selectedCampaign);
             const resp = await fetch(`${state.webhookBaseUrl}/api/reports?${qs.toString()}`, {
               method: "GET",
               headers: { Authorization: `Bearer ${state.reportToken}` },
@@ -3397,36 +3570,37 @@
               $("openSuppressionsBtn").classList.remove("hidden");
               $("openSuppressionsBtn").textContent = `Suppressed (${Number(d.suppressions_count || 0)})`;
               renderClicksTable(d.links || []);
+              if (Array.isArray(d.campaigns)) populateCampaignFilterDropdown(d.campaigns);
 
-              // Only short-circuit when D1 actually has matching event rows;
-              // otherwise fall through to standard logs so campaigns are never hidden!
-              if (cfRows.length > 0) {
+              if (cfRows.length > 0 || selectedCampaign) {
                 state.reportRows = cfRows;
                 const tot = Number(c.total) || 0;
+                const sCnt = Number(f.sent ?? c.sent ?? 0);
+                const dCnt = Number(f.delivered ?? c.delivered ?? 0);
+                const rCnt = Number(f.read ?? c.read ?? 0);
+                const fCnt = Number(c.failed || 0);
                 const pct = (n) => tot ? `${Math.round((n / tot) * 100)}%` : "";
                 $("mTotal").textContent = tot.toLocaleString();
-                $("mSent").textContent = (f.sent ?? c.sent ?? 0).toLocaleString();
-                $("mSentPct").textContent = pct(f.sent ?? c.sent ?? 0);
-                $("mDelivered").textContent = (f.delivered ?? c.delivered ?? 0).toLocaleString();
-                $("mDeliveredPct").textContent = pct(f.delivered ?? c.delivered ?? 0);
-                $("mRead").textContent = (f.read ?? c.read ?? 0).toLocaleString();
-                $("mReadPct").textContent = pct(f.read ?? c.read ?? 0);
-                $("mFailed").textContent = (c.failed || 0).toLocaleString();
+                $("mSent").textContent = sCnt.toLocaleString();
+                $("mSentPct").textContent = pct(sCnt);
+                $("mDelivered").textContent = dCnt.toLocaleString();
+                $("mDeliveredPct").textContent = pct(dCnt);
+                $("mRead").textContent = rCnt.toLocaleString();
+                $("mReadPct").textContent = pct(rCnt);
+                $("mFailed").textContent = fCnt.toLocaleString();
                 $("mQueuedNote").textContent = "";
                 $("mClicks").textContent = cfClicksCount.toLocaleString();
                 $("mClicksNote").textContent = cfLinksCount ? `${cfLinksCount} link(s)` : "";
                 badge.className = "badge badge-green";
                 badge.textContent = "Live Tracking Active";
+                updateReportCampaignBanner(selectedCampaign, tot, sCnt, dCnt, rCnt, fCnt, cfClicksCount);
                 renderReportTable();
                 return;
               }
             }
-          } catch (_) {
-            // Fall through smoothly to standard logs if unreachable
-          }
+          } catch (_) {}
         }
 
-        // Fallback path: standard campaign logs from backend (also used when D1 has 0 rows yet)
         if (cfLiveConnected) {
           badge.className = "badge badge-amber";
           badge.textContent = "Live Ready • Standard Logs";
@@ -3442,8 +3616,28 @@
             from_date: from,
             to_date: to,
           });
-          state.reportRows = res.data.rows || [];
-          const c = res.data.counts || {};
+          const allRows = res.data.rows || [];
+          if (!state.reportCampaigns.length && allRows.length) {
+            const cmap = new Map();
+            allRows.forEach(r => {
+              if (!r.campaign_id) return;
+              const cur = cmap.get(r.campaign_id) || { campaign_id: r.campaign_id, template_name: r.template_name || "", total: 0 };
+              cur.total++;
+              cmap.set(r.campaign_id, cur);
+            });
+            populateCampaignFilterDropdown(Array.from(cmap.values()));
+          }
+          state.reportRows = allRows;
+          const scopedRows = selectedCampaign ? allRows.filter(r => String(r.campaign_id || "") === selectedCampaign) : allRows;
+          const c = selectedCampaign
+            ? {
+                total: scopedRows.length,
+                sent: scopedRows.filter(r => r.delivery_status === "sent").length,
+                failed: scopedRows.filter(r => r.delivery_status === "failed").length,
+                queued: scopedRows.filter(r => r.delivery_status === "queued").length,
+                refunded: scopedRows.filter(r => r.delivery_status === "refunded").length,
+              }
+            : (res.data.counts || {});
           $("mTotal").textContent = (c.total || 0).toLocaleString();
           $("mSent").textContent = (c.sent || 0).toLocaleString();
           $("mSentPct").textContent = "";
@@ -3455,6 +3649,7 @@
           $("mQueuedNote").textContent = c.queued ? `${c.queued} queued` : (c.refunded ? `${c.refunded} refunded` : "");
           $("mClicks").textContent = cfLiveConnected ? cfClicksCount.toLocaleString() : "—";
           $("mClicksNote").textContent = (cfLiveConnected && cfLinksCount) ? `${cfLinksCount} link(s)` : "";
+          updateReportCampaignBanner(selectedCampaign, c.total || 0, c.sent || 0, 0, 0, c.failed || 0, cfClicksCount);
           renderReportTable();
         } catch (err) { showToast(err.message, "err"); }
       }
@@ -3508,9 +3703,275 @@
       $("latestOnlyToggle").addEventListener("change", loadReports);
       $("reportFromDate").addEventListener("change", loadReports);
       $("reportToDate").addEventListener("change", loadReports);
-      $("clearReportDatesBtn").addEventListener("click", () => { $("reportFromDate").value = ""; $("reportToDate").value = ""; loadReports(); });
+      $("reportCampaignFilter").addEventListener("change", loadReports);
+      $("clearReportDatesBtn").addEventListener("click", () => {
+        $("reportFromDate").value = ""; $("reportToDate").value = "";
+        $("reportCampaignFilter").value = ""; $("reportStatusFilter").value = "";
+        loadReports();
+      });
       $("reportSearch").addEventListener("input", renderReportTable);
-      $("reportStatusFilter").addEventListener("change", renderReportTable);
+      $("reportStatusFilter").addEventListener("change", () => {
+        $("clearReportDatesBtn").disabled = !$("reportFromDate").value && !$("reportToDate").value && !$("reportCampaignFilter").value && !$("reportStatusFilter").value;
+        renderReportTable();
+      });
+
+      // ---- Inbox & Automatic Replies ----
+      function setInboxUnreadBadge(count) {
+        const n = Math.max(0, Number(count) || 0);
+        const el = $("inboxUnreadBadge");
+        el.textContent = n > 99 ? "99+" : String(n);
+        el.classList.toggle("hidden", n === 0);
+      }
+
+      async function refreshInboxUnreadBadge() {
+        if (!state.reportToken || !state.webhookBaseUrl) return;
+        try {
+          const data = await d1ContactsFetch("/api/inbox/conversations");
+          setInboxUnreadBadge(data.data && data.data.unread_total);
+        } catch (_) {}
+      }
+
+      function renderInboxConversations() {
+        const box = $("inboxConvList");
+        const list = state.inboxConvs || [];
+        if (!list.length) {
+          box.innerHTML = '<div class="empty-cell" style="padding:24px 12px;">No conversations yet. Customer replies will show here automatically.</div>';
+          return;
+        }
+        box.innerHTML = list.map(c => {
+          const active = c.phone === state.inboxActivePhone;
+          const label = c.profile_name ? `${c.profile_name} (${c.phone})` : c.phone;
+          const unread = Number(c.unread_count) || 0;
+          const prefix = c.last_direction === "out" ? "You: " : "";
+          return `<button type="button" class="inbox-conv-item ${active ? "active" : ""}" data-phone="${escHtml(c.phone)}">
+            <div class="inbox-conv-top">
+              <span class="inbox-conv-name">${escHtml(label)}</span>
+              <span class="inbox-conv-time">${escHtml(formatIstTime(c.last_message_at))}</span>
+            </div>
+            <div class="inbox-conv-preview">
+              <span class="inbox-conv-snippet">${escHtml(prefix + (c.last_message || ""))}</span>
+              ${unread > 0 ? `<span class="inbox-unread-dot">${unread}</span>` : ""}
+            </div>
+            ${c.last_campaign_id ? `<div><span class="badge badge-neutral" style="font-size:10px;">#${escHtml(c.last_campaign_id)}</span></div>` : ""}
+          </button>`;
+        }).join("");
+        box.querySelectorAll(".inbox-conv-item").forEach(btn => {
+          btn.addEventListener("click", () => openInboxThread(btn.dataset.phone));
+        });
+      }
+
+      async function loadInboxConversations() {
+        if (!state.reportToken || !state.webhookBaseUrl) {
+          $("inboxConvList").innerHTML = '<div class="empty-cell" style="padding:24px 12px;">Inbox is unavailable right now.</div>';
+          return;
+        }
+        try {
+          const q = $("inboxSearch").value.trim();
+          const qs = q ? `?q=${encodeURIComponent(q)}` : "";
+          const res = await d1ContactsFetch(`/api/inbox/conversations${qs}`);
+          const d = res.data || {};
+          state.inboxConvs = Array.isArray(d.conversations) ? d.conversations : [];
+          setInboxUnreadBadge(d.unread_total || 0);
+          renderInboxConversations();
+          if (state.inboxActivePhone) {
+            const exists = state.inboxConvs.some(c => c.phone === state.inboxActivePhone);
+            if (exists) await openInboxThread(state.inboxActivePhone, false);
+          }
+        } catch (err) {
+          showToast(err.message, "err");
+        }
+      }
+
+      function renderInboxMessages(messages, conv) {
+        const box = $("inboxMessages");
+        if (!messages || !messages.length) {
+          box.innerHTML = '<div class="empty-cell" style="margin:auto;">No messages in this conversation yet.</div>';
+        } else {
+          box.innerHTML = messages.map(m => {
+            const isOut = m.direction === "out";
+            const autoTag = m.is_auto_reply ? '<span class="badge badge-blue" style="font-size:9px;padding:1px 5px;">Auto-Reply</span>' : "";
+            return `<div class="msg-bubble ${isOut ? "msg-out" : "msg-in"}">
+              <div>${escHtml(m.body || "")}</div>
+              <div class="msg-meta">${autoTag}<span>${escHtml(formatIstDateTime(m.created_at))}</span></div>
+            </div>`;
+          }).join("");
+          box.scrollTop = box.scrollHeight;
+        }
+        const winBadge = $("inboxWindowBadge");
+        const lastIn = conv && conv.last_inbound_at ? Date.parse(conv.last_inbound_at) : NaN;
+        if (!isNaN(lastIn)) {
+          const hrsAgo = (Date.now() - lastIn) / 3600000;
+          winBadge.classList.remove("hidden");
+          if (hrsAgo <= 24) {
+            const leftHrs = Math.max(0.1, 24 - hrsAgo).toFixed(1);
+            winBadge.className = "badge badge-green";
+            winBadge.textContent = `Reply window: ${leftHrs}h left`;
+          } else {
+            winBadge.className = "badge badge-amber";
+            winBadge.textContent = "24h reply window expired";
+          }
+        } else {
+          winBadge.classList.add("hidden");
+        }
+      }
+
+      async function openInboxThread(phone, markUi = true) {
+        state.inboxActivePhone = phone;
+        try {
+          const res = await d1ContactsFetch(`/api/inbox/messages?phone=${encodeURIComponent(phone)}`);
+          const d = res.data || {};
+          const conv = d.conversation || { phone };
+          state.inboxActiveCampaignId = conv.last_campaign_id || "";
+          $("inboxActiveTitle").textContent = conv.profile_name ? `${conv.profile_name} • ${phone}` : phone;
+          $("inboxActiveSub").textContent = conv.last_campaign_id ? `Last campaign: #${conv.last_campaign_id}` : "Direct conversation";
+          $("inboxReplyText").disabled = false;
+          $("inboxSendBtn").disabled = false;
+          renderInboxMessages(d.messages || [], conv);
+          if (markUi) {
+            const found = state.inboxConvs.find(c => c.phone === phone);
+            if (found && found.unread_count > 0) {
+              found.unread_count = 0;
+              setInboxUnreadBadge(state.inboxConvs.reduce((s, c) => s + (Number(c.unread_count) || 0), 0));
+            }
+            renderInboxConversations();
+          }
+        } catch (err) {
+          showToast(err.message, "err");
+        }
+      }
+
+      $("inboxReplyForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const phone = state.inboxActivePhone;
+        const text = $("inboxReplyText").value.trim();
+        if (!phone || !text) return;
+        const btn = $("inboxSendBtn");
+        btn.disabled = true; btn.textContent = "Sending…";
+        try {
+          await gasCall("inbox_send_reply", { phone, text, campaign_id: state.inboxActiveCampaignId });
+          $("inboxReplyText").value = "";
+          showToast("Reply sent.", "ok");
+          await openInboxThread(phone, false);
+          await loadInboxConversations();
+        } catch (err) {
+          showToast(err.message, "err");
+        } finally {
+          btn.disabled = false; btn.textContent = "Send Reply";
+        }
+      });
+      $("inboxReplyText").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          $("inboxReplyForm").requestSubmit();
+        }
+      });
+      $("refreshInboxBtn").addEventListener("click", loadInboxConversations);
+      $("inboxSearch").addEventListener("input", () => {
+        clearTimeout(state.inboxSearchTimer);
+        state.inboxSearchTimer = setTimeout(loadInboxConversations, 350);
+      });
+
+      // Auto-Replies Modal (Global + Per-Campaign)
+      async function openAutoRepliesModal() {
+        if (!state.reportToken || !state.webhookBaseUrl) { showToast("Auto-replies unavailable right now.", "err"); return; }
+        $("autoRepliesModal").classList.remove("hidden");
+        try {
+          const res = await d1ContactsFetch("/api/inbox/auto-replies");
+          const d = res.data || {};
+          const g = d.global_rule || {};
+          $("arGlobalEnabled").checked = Number(g.enabled) === 1;
+          $("arGlobalText").value = g.reply_text || "";
+          $("arGlobalCooldown").value = String(g.cooldown_minutes ?? 60);
+
+          const camps = Array.isArray(d.campaigns) ? d.campaigns : [];
+          const sel = $("arCampSelect");
+          sel.innerHTML = '<option value="">Select a campaign…</option>' + camps.map(c =>
+            `<option value="${escHtml(c.campaign_id)}">#${escHtml(c.campaign_id)} — ${escHtml(String(c.template_name || "Campaign").slice(0, 36))}</option>`
+          ).join("");
+
+          const rules = Array.isArray(d.campaign_rules) ? d.campaign_rules : [];
+          const listEl = $("arCampRulesList");
+          if (!rules.length) {
+            listEl.innerHTML = '<div class="muted small">No per-campaign auto-replies configured yet.</div>';
+          } else {
+            listEl.innerHTML = rules.map(r => `
+              <div class="auto-rule-row">
+                <div style="min-width:0;flex:1;">
+                  <strong>#${escHtml(r.campaign_id)}</strong>
+                  <span class="badge ${Number(r.enabled) === 1 ? "badge-green" : "badge-neutral"}" style="margin-left:6px;">${Number(r.enabled) === 1 ? "Active" : "Paused"}</span>
+                  <span class="muted small" style="margin-left:6px;">${Number(r.cooldown_minutes) || 0}m cooldown</span>
+                  <div class="muted small" style="margin:3px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(r.reply_text || "")}</div>
+                </div>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-secondary btn-xs ar-edit-btn" data-cid="${escHtml(r.campaign_id)}" data-enabled="${Number(r.enabled) === 1 ? "1" : "0"}" data-cool="${Number(r.cooldown_minutes) || 0}" data-text="${escHtml(r.reply_text || "")}">Edit</button>
+                  <button type="button" class="btn btn-danger btn-xs ar-del-btn" data-cid="${escHtml(r.campaign_id)}">Delete</button>
+                </div>
+              </div>
+            `).join("");
+            listEl.querySelectorAll(".ar-edit-btn").forEach(b => {
+              b.addEventListener("click", () => {
+                $("arCampSelect").value = b.dataset.cid;
+                $("arCampEnabled").checked = b.dataset.enabled === "1";
+                $("arCampCooldown").value = b.dataset.cool;
+                $("arCampText").value = b.dataset.text;
+              });
+            });
+            listEl.querySelectorAll(".ar-del-btn").forEach(b => {
+              b.addEventListener("click", async () => {
+                if (!confirm(`Delete auto-reply rule for campaign #${b.dataset.cid}?`)) return;
+                try {
+                  await d1ContactsFetch("/api/inbox/auto-replies", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ scope: "campaign", campaign_id: b.dataset.cid, action: "delete" }),
+                  });
+                  showToast("Rule deleted.", "ok");
+                  openAutoRepliesModal();
+                } catch (err) { showToast(err.message, "err"); }
+              });
+            });
+          }
+        } catch (err) { showToast(err.message, "err"); }
+      }
+      $("openAutoRepliesBtn").addEventListener("click", openAutoRepliesModal);
+      $("closeAutoRepliesBtn").addEventListener("click", () => $("autoRepliesModal").classList.add("hidden"));
+      $("autoRepliesModal").addEventListener("click", (e) => { if (e.target === $("autoRepliesModal")) $("autoRepliesModal").classList.add("hidden"); });
+
+      $("arSaveGlobalBtn").addEventListener("click", async () => {
+        try {
+          const res = await d1ContactsFetch("/api/inbox/auto-replies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scope: "global",
+              enabled: $("arGlobalEnabled").checked,
+              reply_text: $("arGlobalText").value.trim(),
+              cooldown_minutes: parseInt($("arGlobalCooldown").value, 10) || 60,
+            }),
+          });
+          showToast(res.message || "Global auto-reply saved.", "ok");
+        } catch (err) { showToast(err.message, "err"); }
+      });
+
+      $("arSaveCampBtn").addEventListener("click", async () => {
+        const cid = $("arCampSelect").value;
+        if (!cid) { showToast("Select a campaign first.", "err"); return; }
+        try {
+          const res = await d1ContactsFetch("/api/inbox/auto-replies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scope: "campaign",
+              campaign_id: cid,
+              enabled: $("arCampEnabled").checked,
+              reply_text: $("arCampText").value.trim(),
+              cooldown_minutes: parseInt($("arCampCooldown").value, 10) || 60,
+            }),
+          });
+          showToast(res.message || "Campaign auto-reply saved.", "ok");
+          openAutoRepliesModal();
+        } catch (err) { showToast(err.message, "err"); }
+      });
       $("downloadReportBtn").addEventListener("click", () => {
         const rows = getFilteredReportRows();
         if (!rows.length) { showToast("No rows to download.", "err"); return; }
