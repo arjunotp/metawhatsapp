@@ -760,6 +760,7 @@
         </nav>
 
         <div class="topbar-actions">
+          <button type="button" id="adminLiveToggle" class="btn btn-secondary btn-sm" title="Auto-refresh overview every 30s while visible">Live: On</button>
           <span class="admin-chip" id="adminChip">Admin</span>
           <button type="button" id="reloadBtn" class="btn btn-secondary btn-sm">Reload Users</button>
           <button type="button" id="topSaveBtn" class="btn btn-primary btn-sm" disabled>Save Changes</button>
@@ -1490,6 +1491,7 @@
         $("tableError").classList.add("hidden");
         renderTable();
         loadOverview(true);
+        if (typeof startAdminLive === "function") startAdminLive();
       }
 
       // ---- Admin Tabs ----
@@ -2592,6 +2594,43 @@
         $(id).addEventListener("change", renderTable);
       });
 
+      // Admin Live auto-refresh (30s, visible tab only, pauses after 10m idle)
+      let adminLiveOn = localStorage.getItem("wacs_admin_live") !== "0";
+      let adminLastActivity = Date.now();
+      let adminLiveTimer = null;
+      const ADMIN_IDLE_MS = 10 * 60 * 1000;
+      function updateAdminLiveBtn() {
+        const b = $("adminLiveToggle");
+        if (!b) return;
+        b.textContent = adminLiveOn ? "Live: On" : "Live: Off";
+      }
+      function startAdminLive() {
+        if (adminLiveTimer) clearInterval(adminLiveTimer);
+        updateAdminLiveBtn();
+        adminLiveTimer = setInterval(() => {
+          if (!adminLiveOn || !state.sessionToken) return;
+          if (document.visibilityState !== "visible") return;
+          if (Date.now() - adminLastActivity > ADMIN_IDLE_MS) return;
+          loadOverview(true);
+        }, 30000);
+      }
+      $("adminLiveToggle").addEventListener("click", () => {
+        adminLiveOn = !adminLiveOn;
+        localStorage.setItem("wacs_admin_live", adminLiveOn ? "1" : "0");
+        adminLastActivity = Date.now();
+        updateAdminLiveBtn();
+        if (adminLiveOn && state.sessionToken) loadOverview(true);
+      });
+      ["pointerdown", "keydown", "touchstart"].forEach((ev) => {
+        document.addEventListener(ev, () => { adminLastActivity = Date.now(); }, { passive: true });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && adminLiveOn && state.sessionToken) {
+          adminLastActivity = Date.now();
+          loadOverview(true);
+        }
+      });
+
       // Init: restore admin session seamlessly on refresh (opaque token only — no password stored)
       (async function init() {
         const lastUser = localStorage.getItem(LAST_USER_KEY) || "";
@@ -2607,6 +2646,7 @@
           });
           if (res.data && Array.isArray(res.data.users)) {
             showApp(res.data.admin_username || lastUser, res.data.users);
+            startAdminLive();
           }
         } catch (err) {
           document.documentElement.classList.remove("auth-checking");

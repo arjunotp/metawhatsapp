@@ -549,6 +549,10 @@
         </nav>
 
         <div class="topbar-right">
+          <button type="button" id="livePulseToggle" class="status-pill status-ok" style="cursor:pointer;border:1px solid #bbf7d0;" title="Toggle automatic live updates (pauses when tab is hidden or idle)">
+            <span class="dot"></span>
+            <span id="livePulseText">Live</span>
+          </button>
           <div class="balance-pill balance-ok" id="balancePill">
             <span>Balance:</span>
             <strong id="balanceCount">0</strong>
@@ -1442,6 +1446,12 @@
         inboxActivePhone: "",
         inboxActiveCampaignId: "",
         inboxSearchTimer: null,
+        activeTab: "campaign",
+        liveEnabled: localStorage.getItem("wacs_live_enabled") !== "0",
+        liveTimer: null,
+        liveInFlight: false,
+        liveLastActivityMs: Date.now(),
+        liveCursors: { inbox_last_at: "", reports_last_at: "", job_updated_at: "", job_phase: "" },
         activeJob: null,
         lastJob: null,
         pollTimer: null,
@@ -1630,7 +1640,11 @@
         renderJobStatus(activeJob, lastJob);
         if (activeJob) startPolling();
         loadSavedContacts(true, true);
-        if (state.reportToken && state.webhookBaseUrl) refreshInboxUnreadBadge();
+        if (state.reportToken && state.webhookBaseUrl) {
+          refreshInboxUnreadBadge();
+          updateLivePillUI();
+          scheduleLivePulse();
+        }
       }
 
       // ---- Login & Logout ----
@@ -1683,6 +1697,7 @@
 
       // ---- Tabs ----
       function switchTab(tabName) {
+        state.activeTab = tabName;
         document.querySelectorAll(".nav-tab").forEach((b) => {
           const on = b.dataset.tab === tabName;
           b.classList.toggle("active", on);
@@ -1693,6 +1708,7 @@
         if (tabName === "contacts") loadSavedContacts(false);
         if (tabName === "batches") loadBatchHistory();
         if (tabName === "inbox") loadInboxConversations();
+        scheduleLivePulse();
       }
       document.querySelectorAll(".nav-tab").forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -3368,7 +3384,7 @@
           lb.scrollTop = lb.scrollHeight;
         }
 
-        if (!running) stopPolling();
+        if (!running) scheduleLivePulse();
       }
 
       $("clearTrackerBtn").addEventListener("click", dismissLastRunStatus);
@@ -3385,16 +3401,106 @@
         } catch (_) {}
         finally { state.loadingStatus = false; }
       }
-      function startPolling() {
-        if (state.pollTimer) return;
-        // Poll every 30s only while tab is visible (conserves backend quota)
-        state.pollTimer = setInterval(() => {
-          if (document.visibilityState === "visible") refreshStatus();
-        }, 30000);
+      // ---- Adaptive Live Pulse Coordinator (1 tiny call, visible-tab + 10m idle pause!) ----
+      const LIVE_IDLE_LIMIT_MS = 10 * 60 * 1000;
+      function updateLivePillUI() {
+        const btn = $("livePulseToggle"), txt = $("livePulseText");
+        if (!btn || !txt) return;
+        const idle = (Date.now() - state.liveLastActivityMs) > LIVE_IDLE_LIMIT_MS;
+        if (!state.liveEnabled) {
+          btn.className = "status-pill status-idle";
+          txt.textContent = "Paused";
+        } else if (idle) {
+          btn.className = "status-pill status-idle";
+          txt.textContent = "Idle";
+        } else {
+          btn.className = "status-pill status-ok";
+          txt.textContent = "Live";
+        }
+      }
+      function getLiveIntervalMs() {
+        return (state.activeTab === "inbox" || Boolean(state.activeJob)) ? 15000 : 30000;
       }
       function stopPolling() {
+        if (state.liveTimer) { clearTimeout(state.liveTimer); state.liveTimer = null; }
         if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
       }
+      function scheduleLivePulse(delayOverride) {
+        if (state.liveTimer) { clearTimeout(state.liveTimer); state.liveTimer = null; }
+        if (!state.sessionToken || !state.liveEnabled || !state.reportToken || !state.webhookBaseUrl) return;
+        const waitMs = delayOverride !== undefined ? delayOverride : getLiveIntervalMs();
+        state.liveTimer = setTimeout(runLivePulseTick, waitMs);
+      }
+      async function runLivePulseTick() {
+        state.liveTimer = null;
+        if (!state.sessionToken || !state.liveEnabled) return;
+        updateLivePillUI();
+        if (document.visibilityState !== "visible" || (Date.now() - state.liveLastActivityMs) > LIVE_IDLE_LIMIT_MS) {
+          scheduleLivePulse(30000);
+          return;
+        }
+        if (state.liveInFlight) { scheduleLivePulse(); return; }
+        state.liveInFlight = true;
+        try {
+          const res = await d1ContactsFetch("/api/live-pulse");
+          const d = res.data || {};
+          const prev = state.liveCursors;
+          const isFirst = !prev.initialized;
+          setInboxUnreadBadge(d.inbox_unread || 0);
+
+          if (!isFirst) {
+            if (d.inbox_last_at !== prev.inbox_last_at && state.activeTab === "inbox") {
+              await loadInboxConversations();
+            }
+            if (d.reports_last_at !== prev.reports_last_at && state.activeTab === "reports") {
+              await loadReports();
+            }
+            if (d.job_updated_at !== prev.job_updated_at || d.job_phase !== prev.job_phase) {
+              await refreshStatus();
+            }
+          }
+          state.liveCursors = {
+            initialized: true,
+            inbox_last_at: d.inbox_last_at || "",
+            reports_last_at: d.reports_last_at || "",
+            job_updated_at: d.job_updated_at || "",
+            job_phase: d.job_phase || "",
+          };
+        } catch (_) {}
+        finally {
+          state.liveInFlight = false;
+          scheduleLivePulse();
+        }
+      }
+      function startPolling() {
+        // Coordinated through Live Pulse so there are never duplicate background timers
+        scheduleLivePulse(15000);
+      }
+      $("livePulseToggle").addEventListener("click", () => {
+        state.liveEnabled = !state.liveEnabled;
+        localStorage.setItem("wacs_live_enabled", state.liveEnabled ? "1" : "0");
+        state.liveLastActivityMs = Date.now();
+        updateLivePillUI();
+        if (state.liveEnabled) { scheduleLivePulse(500); showToast("Live updates enabled.", "ok"); }
+        else { stopPolling(); showToast("Live updates paused."); }
+      });
+      ["pointerdown", "keydown", "touchstart"].forEach((ev) => {
+        document.addEventListener(ev, () => {
+          const wasIdle = (Date.now() - state.liveLastActivityMs) > LIVE_IDLE_LIMIT_MS;
+          state.liveLastActivityMs = Date.now();
+          if (wasIdle && state.liveEnabled && state.sessionToken) {
+            updateLivePillUI();
+            scheduleLivePulse(1000);
+          }
+        }, { passive: true });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && state.liveEnabled && state.sessionToken) {
+          state.liveLastActivityMs = Date.now();
+          updateLivePillUI();
+          scheduleLivePulse(1000);
+        }
+      });
 
       $("startCampaignBtn").addEventListener("click", async () => {
         if (!state.contactsConfirmed || !state.confirmedPhones.length) { showToast("Confirm your contacts CSV first.", "err"); return; }
