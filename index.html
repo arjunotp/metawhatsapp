@@ -775,28 +775,35 @@
                   <div id="recentSentWarn" class="inline-warn hidden"></div>
                   <div id="pickerBalanceWarning" class="inline-alert inline-alert-error hidden"></div>
 
-                  <div class="table-wrap mt-12">
-                    <table class="data-table">
-                      <thead>
-                        <tr>
-                          <th class="chk-col"><input type="checkbox" id="pickerPageCheck" title="Toggle page" /></th>
-                          <th>Seq</th>
-                          <th>Phone</th>
-                          <th>Name</th>
-                          <th>Tag</th>
-                          <th>Last Sent (IST)</th>
-                          <th>Sent #</th>
-                        </tr>
-                      </thead>
-                      <tbody id="pickerTableBody"><tr><td colspan="7" class="empty-cell">Loading contacts…</td></tr></tbody>
-                    </table>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                    <span class="muted small" id="pickerListToggleHint">Contact list hidden to keep this page compact. Use the filters or Select buttons above, or expand to pick individually.</span>
+                    <button type="button" id="togglePickerTableBtn" class="btn btn-secondary btn-xs" aria-expanded="false">Show Contact List</button>
                   </div>
 
-                  <div class="pager-row">
-                    <span id="pickerPageInfo">Showing 0–0 of 0</span>
-                    <div style="display:flex;gap:6px;">
-                      <button type="button" id="pickerPrevBtn" class="btn btn-secondary btn-xs" disabled>Prev</button>
-                      <button type="button" id="pickerNextBtn" class="btn btn-secondary btn-xs" disabled>Next</button>
+                  <div id="pickerTableCollapse" class="hidden">
+                    <div class="table-wrap mt-12" style="max-height:280px;overflow-y:auto;">
+                      <table class="data-table">
+                        <thead style="position:sticky;top:0;z-index:2;background:#f8fafc;">
+                          <tr>
+                            <th class="chk-col"><input type="checkbox" id="pickerPageCheck" title="Toggle page" /></th>
+                            <th>Seq</th>
+                            <th>Phone</th>
+                            <th>Name</th>
+                            <th>Tag</th>
+                            <th>Last Sent (IST)</th>
+                            <th>Sent #</th>
+                          </tr>
+                        </thead>
+                        <tbody id="pickerTableBody"><tr><td colspan="7" class="empty-cell">Loading contacts…</td></tr></tbody>
+                      </table>
+                    </div>
+
+                    <div class="pager-row">
+                      <span id="pickerPageInfo">Showing 0–0 of 0</span>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" id="pickerPrevBtn" class="btn btn-secondary btn-xs" disabled>Prev</button>
+                        <button type="button" id="pickerNextBtn" class="btn btn-secondary btn-xs" disabled>Next</button>
+                      </div>
                     </div>
                   </div>
 
@@ -2550,6 +2557,16 @@
         document.querySelectorAll(".quick-pill[data-days]").forEach(b => b.classList.remove("active"));
         if (state.useD1Contacts) fetchD1PickerPage("reset").catch(err => showToast(err.message, "err"));
         else { state.pickerPage = 1; renderPickerTable(); }
+      });
+      $("togglePickerTableBtn").addEventListener("click", () => {
+        const panel = $("pickerTableCollapse");
+        const isHidden = panel.classList.toggle("hidden");
+        const btn = $("togglePickerTableBtn");
+        btn.textContent = isHidden ? "Show Contact List" : "Hide Contact List";
+        btn.setAttribute("aria-expanded", isHidden ? "false" : "true");
+        $("pickerListToggleHint").textContent = isHidden
+          ? "Contact list hidden to keep this page compact. Use the filters or Select buttons above, or expand to pick individually."
+          : "Scroll inside the box below to browse contacts without pushing the Send button down.";
       });
       $("refreshPickerContactsBtn").addEventListener("click", () => loadSavedContacts(true));
       $("applyManualSpecBtn").addEventListener("click", async () => {
