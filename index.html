@@ -1570,6 +1570,19 @@
         updateLaunchSummary();
       }
 
+      function applyDefaultSendingEngine(count) {
+        const wRadio = $("execWorker");
+        const gRadio = $("execGithub");
+        const cRadio = $("execWebapp");
+        if (count >= 200) {
+          if (!wRadio.disabled) wRadio.checked = true;
+          else if (!gRadio.disabled) gRadio.checked = true;
+          else cRadio.checked = true;
+        } else {
+          cRadio.checked = true;
+        }
+      }
+
       function updateWorkerStatusUI(ws, autoSelect = false) {
         const snap = ws || { online: false };
         state.workerStatus = snap;
@@ -1599,21 +1612,21 @@
           hint.textContent = oc > 1
             ? `${oc} worker machines live (${ic} idle) • auto-failover enabled`
             : `${snap.hostname || snap.worker_id || "Worker"} active • last seen ${formatIstTime(snap.last_heartbeat_at)} IST`;
-          if (autoSelect) wRadio.checked = true;
         } else {
           badge.className = turboReady ? "badge badge-blue" : "badge badge-neutral";
           badge.textContent = turboReady ? "Cloud Turbo Ready" : "Local Worker: Offline";
           wRadio.disabled = true;
           wLabel.style.opacity = "0.55";
-          if (autoSelect || wRadio.checked) {
-            if (turboReady) gRadio.checked = true;
-            else cRadio.checked = true;
-          }
           hint.textContent = turboReady
             ? "On-demand Cloud Turbo active • no PC required"
             : (snap.last_heartbeat_at
                 ? `Last seen ${formatIstDateTime(snap.last_heartbeat_at)} — using Cloud Background`
                 : "Start a local worker for faster bulk sends, or use Cloud Background");
+        }
+        const curCount = state.contactsConfirmed ? state.confirmedPhones.length : 0;
+        if (autoSelect || (wRadio.checked && wRadio.disabled) || (gRadio.checked && gRadio.disabled)) {
+          applyDefaultSendingEngine(curCount);
+          state.lastEngineBucket = curCount >= 200 ? "large" : "small";
         }
         updateLaunchSummary();
       }
@@ -3254,16 +3267,23 @@
 
       function updateLaunchSummary() {
         const el = $("launchSummary"), errEl = $("launchBalanceError"), cloudWarn = $("cloudLargeWarn");
-        const usingCloud = (!$("execWorker").checked || $("execWorker").disabled) && (!$("execGithub").checked || $("execGithub").disabled);
         const count = state.contactsConfirmed ? state.confirmedPhones.length : 0;
+        const bucket = count >= 200 ? "large" : "small";
+        if (state.contactsConfirmed && state.lastEngineBucket !== bucket) {
+          state.lastEngineBucket = bucket;
+          applyDefaultSendingEngine(count);
+        } else if (!state.contactsConfirmed) {
+          state.lastEngineBucket = null;
+        }
+        const usingCloud = (!$("execWorker").checked || $("execWorker").disabled) && (!$("execGithub").checked || $("execGithub").disabled);
         cloudWarn.classList.toggle("hidden", !(usingCloud && count > 5000));
         if (state.contactsConfirmed) {
           if (state.confirmedPhones.length > state.messageBalance) {
-            el.textContent = `${state.confirmedPhones.length} contacts vs last known balance ${state.messageBalance}. Submit checks live CSV.`;
-            errEl.textContent = `Warning: last known balance is ${state.messageBalance}, but ${state.confirmedPhones.length} selected. Submit will verify live balance in the CSV.`;
+            el.textContent = `${state.confirmedPhones.length} contacts vs last known balance ${state.messageBalance}. Submit checks live balance.`;
+            errEl.textContent = `Warning: last known balance is ${state.messageBalance}, but ${state.confirmedPhones.length} selected. Submit will verify live balance.`;
             errEl.classList.remove("hidden");
           } else {
-            el.textContent = `Ready to submit ${state.confirmedPhones.length} contact(s) (CSV balance verified & deducted immediately).`;
+            el.textContent = `Ready to submit ${state.confirmedPhones.length} contact(s) (balance verified & deducted immediately).`;
             errEl.classList.add("hidden");
           }
         } else {
