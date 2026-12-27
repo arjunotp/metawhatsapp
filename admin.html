@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self' javascript:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://loocos-webhook.loocos-pizza.workers.dev https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self' javascript:" />
   <meta name="referrer" content="no-referrer" />
   <title>Looco's Campaign Studio — Admin</title>
   <link rel="icon" type="image/png" href="logo.png" />
@@ -1153,7 +1153,7 @@
   <script>
     (() => {
       // Backend API endpoint
-      const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbx1IUbJpfqn_tR6R0jz6CePrlLulbDjHkK6ph3o-c5tgKcw65EXs3fFt-fjtGRH4-zD/exec";
+      const WEBAPP_URL = "https://loocos-webhook.loocos-pizza.workers.dev/";
       const LAST_USER_KEY = "wacs_admin_last_user";
       const ADMIN_SESSION_KEY = "wacs_admin_session_token";
 
@@ -1349,6 +1349,7 @@
           const revealed = state.revealedRows.has(user.original_username);
           inPw.type = revealed ? "text" : "password";
           inPw.value = user.password;
+          inPw.placeholder = "Unchanged (type to reset)";
           inPw.autocomplete = "new-password";
           inPw.setAttribute("aria-label", `Password for ${user.original_username}`);
           inPw.addEventListener("input", () => {
@@ -2417,8 +2418,8 @@
         const seen = new Set();
         for (const u of state.users) {
           const uname = u.username.trim();
-          if (!uname || !u.password) {
-            errBox.textContent = "Username and password cannot be empty.";
+          if (!uname) {
+            errBox.textContent = "Username cannot be empty.";
             errBox.classList.remove("hidden");
             return;
           }
