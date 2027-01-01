@@ -1,0 +1,2504 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://loocos-webhook.loocos-pizza.workers.dev https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self' javascript:" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Looco's Campaign Studio — Admin</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <script>
+    try { if (localStorage.getItem("wacs_admin_session_token")) document.documentElement.classList.add("auth-checking"); } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="app.css" />
+  <style>html.auth-checking #loginView{display:none!important}html.auth-checking .auth-splash{display:grid}</style>
+</head>
+<body>
+  <!-- SESSION RESTORE SPLASH -->
+  <div id="authSplash" class="auth-splash" aria-live="polite">
+    <div class="splash-card">
+      <img src="logo.png" alt="Looco's Campaign Studio" class="login-logo" style="width:92px;height:92px;margin:0 auto;" />
+      <div style="font-weight:800;font-size:17px;margin-top:8px;">Looco's Campaign Studio</div>
+      <div class="small muted">Admin Console</div>
+      <div class="splash-spinner"></div>
+      <div class="small muted">Restoring session…</div>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGIN SCREEN -->
+  <section id="loginView" class="login-screen" aria-label="Admin Sign In">
+    <div class="login-card">
+      <div class="brand login-brand">
+        <img src="logo.png" alt="Looco's Campaign Studio" class="login-logo" />
+        <div>
+          <h1>Looco's Campaign Studio</h1>
+          <p>Admin Console</p>
+        </div>
+      </div>
+
+      <div id="loginError" class="alert alert-error hidden" role="alert"></div>
+
+      <!-- Standard form + autocomplete enables browser password saving -->
+      <form id="loginForm" name="adminLoginForm" method="post" action="javascript:void(0)" autocomplete="on">
+        <div class="field">
+          <label for="loginUsername">Admin Username</label>
+          <input id="loginUsername" name="username" type="text" placeholder="Enter admin username" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="pw-wrap">
+            <input id="loginPassword" name="password" type="password" placeholder="Enter password" autocomplete="current-password" required />
+            <button type="button" id="toggleLoginPw" class="pw-toggle" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="loginBtn" class="btn btn-primary btn-lg btn-block">
+          Sign In as Admin
+        </button>
+      </form>
+
+      <div class="login-note">
+        Sign in with an active admin account.
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN DASHBOARD -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="logo.png" alt="Looco's Campaign Studio" class="brand-logo-img" />
+          <div>
+            <div class="brand-title">Looco's Campaign Studio</div>
+            <div class="brand-sub">Admin Console</div>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" role="tablist">
+          <button type="button" class="nav-tab active" data-tab="users" role="tab" aria-selected="true">Users &amp; Billing</button>
+          <button type="button" class="nav-tab" data-tab="sessions" role="tab" aria-selected="false">
+            Active Sessions <span id="sessionsTabBadge" class="tab-count">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="campaigns" role="tab" aria-selected="false">
+            Campaigns &amp; Logs <span id="campaignsTabBadge" class="tab-count">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="audit" role="tab" aria-selected="false">
+            Audit &amp; Health <span id="alertsTabBadge" class="tab-count hidden">0</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" id="adminLiveToggle" class="btn btn-secondary btn-sm" title="Auto-refresh overview every 30s while visible">Live: On</button>
+          <span class="admin-chip" id="adminChip">Admin</span>
+          <button type="button" id="reloadBtn" class="btn btn-secondary btn-sm">Reload Users</button>
+          <button type="button" id="topSaveBtn" class="btn btn-primary btn-sm" disabled>Save Changes</button>
+          <button type="button" id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- HEALTH ALERTS BANNER (hidden when healthy) -->
+      <div id="healthAlertsWrap" class="hidden" style="margin-bottom:14px;"></div>
+
+      <!-- USERS & BILLING TAB -->
+      <section id="tab-users" class="tab-panel active">
+      <div class="metrics">
+        <div class="metric"><span>Total Users</span><strong id="mTotal">0</strong></div>
+        <div class="metric"><span>Enabled</span><strong id="mEnabled" class="text-green">0</strong></div>
+        <div class="metric"><span>Disabled</span><strong id="mDisabled" class="text-red">0</strong></div>
+        <div class="metric"><span>Admins</span><strong id="mAdmins" class="text-blue">0</strong></div>
+        <div class="metric"><span>Total Balance</span><strong id="mBalance">0</strong></div>
+      </div>
+
+      <div class="card billing-card">
+        <div class="card-head">
+          <div>
+            <h2>Meta Credit Line &amp; Billing</h2>
+            <p id="billingMeta">Live fetch from Meta Graph API (<code>extendedcredits</code>). Requires <code>BUSINESS_ID</code> and <code>business_management</code> permission.</p>
+          </div>
+          <button type="button" id="fetchBillingBtn" class="btn btn-secondary btn-sm">Fetch Billing Info</button>
+        </div>
+
+        <div id="billingError" class="alert alert-error hidden"></div>
+        <div id="billingEmpty" class="alert alert-info hidden"></div>
+        <div id="billingGrid" class="billing-grid hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>User Accounts</h2>
+            <p>Edit usernames, passwords, roles, status (enable/disable), and message balances. Meta API tokens and IDs stay protected and unchanged.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="unsavedBadge" class="badge badge-amber hidden">0 unsaved</span>
+            <button type="button" id="openNewUserBtn" class="btn btn-primary btn-sm">+ New User</button>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <input id="searchInput" type="search" placeholder="Search by username..." />
+          <select id="statusFilter" aria-label="Filter by account status">
+            <option value="">All statuses</option>
+            <option value="enable">Enabled only</option>
+            <option value="disable">Disabled only</option>
+          </select>
+          <select id="typeFilter" aria-label="Filter by account type">
+            <option value="">All types</option>
+            <option value="admin">Admin only</option>
+            <option value="user">User only</option>
+          </select>
+        </div>
+
+        <div id="tableError" class="alert alert-error hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Password</th>
+                <th>Account Type</th>
+                <th>Account Status</th>
+                <th>Message Balance</th>
+                <th>Sending Engine Rule</th>
+              </tr>
+            </thead>
+            <tbody id="usersTbody">
+              <tr><td colspan="6" class="empty-cell">No users loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      </section>
+
+      <!-- ACTIVE SESSIONS TAB -->
+      <section id="tab-sessions" class="tab-panel">
+        <div class="metrics-4">
+          <div class="metric"><span>Active Sessions</span><strong id="sTotal">0</strong></div>
+          <div class="metric"><span>Unique Users Online</span><strong id="sUnique" class="text-green">0</strong></div>
+          <div class="metric"><span>Admin Sessions</span><strong id="sAdmins" class="text-blue">0</strong></div>
+          <div class="metric"><span>User Sessions</span><strong id="sUsers">0</strong></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Active User Sessions</h2>
+              <p id="sessionsMeta">View live signed-in sessions and terminate access immediately.</p>
+            </div>
+            <div class="monitor-toolbar">
+              <label class="switch-row" for="autoRefreshToggle">
+                <input id="autoRefreshToggle" type="checkbox" />
+                <span>Auto-refresh (30s)</span>
+              </label>
+              <button type="button" id="refreshSessionsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <div class="filter-row" style="grid-template-columns: minmax(0, 1fr) 160px;">
+            <input id="sessionSearch" type="search" placeholder="Search by username or session ID..." />
+            <select id="sessionRoleFilter">
+              <option value="">All roles</option>
+              <option value="user">User only</option>
+              <option value="admin">Admin only</option>
+            </select>
+          </div>
+
+          <div id="sessionsError" class="alert alert-error hidden"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Session ID</th>
+                  <th>Signed In (IST)</th>
+                  <th>Last Active (IST)</th>
+                  <th>Expires (IST)</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="sessionsTbody">
+                <tr><td colspan="7" class="empty-cell">No active sessions loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAMPAIGNS & LOGS TAB -->
+      <section id="tab-campaigns" class="tab-panel">
+        <div class="metrics-4" id="workerMetricsRow">
+          <div class="metric"><span>Workers Online</span><strong id="wStatusText" class="muted">0 / 0</strong></div>
+          <div class="metric"><span>Idle / Busy</span><strong id="wHost" style="font-size:18px;">0 / 0</strong></div>
+          <div class="metric"><span>Latest Heartbeat (IST)</span><strong id="wLastSeen" style="font-size:13.5px;">—</strong></div>
+          <div class="metric"><span>Sent Today (All Workers)</span><strong id="wSentToday" class="text-green">0</strong></div>
+        </div>
+
+        <div id="pendingWorkersCard" class="card hidden" style="margin-bottom:16px;border-color:#fde68a;background:#fffdf7;">
+          <div class="card-head">
+            <div>
+              <h2>Pending Worker Approvals</h2>
+              <p>Verify the <strong>Pairing Code</strong> displayed on the new machine's terminal, customize its label if desired, and click <strong>Approve</strong> to auto-generate a unique API key.</p>
+            </div>
+            <span id="pendingWorkersBadge" class="badge badge-amber">0 pending</span>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th>Pairing Code</th>
+                  <th>Device ID</th>
+                  <th>Hostname / OS</th>
+                  <th>Requested (IST)</th>
+                  <th>Worker Label</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pendingWorkersTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <div>
+              <h2>Connected Workers</h2>
+              <p>No API keys are stored on worker machines manually. Approved machines receive a unique key automatically and can be revoked individually anytime.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:780px;">
+              <thead>
+                <tr>
+                  <th>Worker Label</th>
+                  <th>Device ID</th>
+                  <th>Host / OS</th>
+                  <th>Status</th>
+                  <th>Current Campaign</th>
+                  <th>Sent Today</th>
+                  <th>Last Heartbeat (IST)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="workersTbody">
+                <tr><td colspan="8" class="empty-cell">No workers registered yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pendingReHelpersCard" class="card hidden" style="margin-bottom:16px;border-color:#fde68a;background:#fffdf7;">
+          <div class="card-head">
+            <div>
+              <h2>Pending Rule Engine Helper Approvals</h2>
+              <p>Verify the <strong>Pairing Code</strong> shown on the user's PC running <code>rule_engine_helper.py</code> and approve to establish the read-only local database connection.</p>
+            </div>
+            <span id="pendingReHelpersBadge" class="badge badge-amber">0 pending</span>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th>Pairing Code</th>
+                  <th>User</th>
+                  <th>Database</th>
+                  <th>Host / OS</th>
+                  <th>Requested (IST)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pendingReHelpersTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <div>
+              <h2>Rule Engine Local Helpers</h2>
+              <p>Per-user local database helpers powering the independent Rule Engine app. Revoke any device immediately without affecting other users.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:780px;">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Label</th>
+                  <th>Device ID</th>
+                  <th>Database</th>
+                  <th>Status</th>
+                  <th>Last Heartbeat (IST)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="reHelpersAdminTbody">
+                <tr><td colspan="7" class="empty-cell">No Rule Engine helpers registered yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Active / Running Campaigns</h2>
+              <p id="campaignsMeta">Monitor execution progress across all users and stop running campaigns anytime (unsent messages are refunded).</p>
+            </div>
+            <div class="monitor-toolbar">
+              <button type="button" id="refreshCampaignsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <div id="campaignsError" class="alert alert-error hidden"></div>
+          <div id="activeCampaignsEmpty" class="alert alert-info">No active campaigns running right now.</div>
+          <div id="activeCampaignsGrid" class="active-camp-grid hidden"></div>
+        </div>
+
+        <div class="card section-gap">
+          <div class="card-head">
+            <div>
+              <h2>All Recent Campaigns</h2>
+              <p>Review execution history, sequence ranges, delivery counts, and inspect per-user logs.</p>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <input id="campSearch" type="search" placeholder="Search campaign ID, user, template, or seq range..." />
+            <select id="campUserFilter"><option value="">All users</option></select>
+            <select id="campStatusFilter">
+              <option value="">All statuses</option>
+              <option value="awaiting_approval">awaiting_approval</option>
+              <option value="sending">sending</option>
+              <option value="completed">completed</option>
+              <option value="cancelled">cancelled</option>
+              <option value="stopped_by_admin">stopped_by_admin</option>
+              <option value="rejected">rejected</option>
+              <option value="error">error</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Campaign ID</th>
+                  <th>User</th>
+                  <th>Template</th>
+                  <th>Seq Range</th>
+                  <th>Status</th>
+                  <th>Sent / Failed / Total</th>
+                  <th>Refunded</th>
+                  <th>Started (IST)</th>
+                  <th>Finished (IST)</th>
+                  <th>Logs</th>
+                </tr>
+              </thead>
+              <tbody id="recentCampaignsTbody">
+                <tr><td colspan="10" class="empty-cell">No campaigns loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDIT LOG & MAINTENANCE TAB -->
+      <section id="tab-audit" class="tab-panel">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <div>
+              <h2>System Maintenance &amp; Archiving</h2>
+              <p>Weekly cleanup runs automatically. You can also run cleanup or archive older delivery events anytime to keep reports fast.</p>
+            </div>
+            <span id="r2StatusBadge" class="badge badge-neutral">Media: Standard (1.2 MB)</span>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="runHousekeepingBtn" class="btn btn-secondary btn-sm">Run Cleanup Now</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="archiveDaysSelect" style="width:auto;padding:6px 10px;">
+                <option value="30">Older than 30 days</option>
+                <option value="60">Older than 60 days</option>
+                <option value="90" selected>Older than 90 days</option>
+                <option value="180">Older than 180 days</option>
+              </select>
+              <label class="switch-row" for="archiveDeleteOnly"><input id="archiveDeleteOnly" type="checkbox" /><span>Delete without archiving</span></label>
+              <button type="button" id="runArchiveBtn" class="btn btn-primary btn-sm">Archive Old Events</button>
+            </div>
+          </div>
+          <div id="maintenanceResult" class="alert alert-info hidden" style="margin-top:12px;margin-bottom:0;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Admin Audit Log</h2>
+              <p>Tracks balance changes, user enable/disable, session terminations, campaign stops, worker approvals, and maintenance actions (IST).</p>
+            </div>
+            <button type="button" id="refreshAuditBtn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time (IST)</th>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="auditTbody">
+                <tr><td colspan="5" class="empty-cell">No audit log entries yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="mobile-bottom-nav" aria-label="Admin mobile navigation">
+      <button type="button" class="mbn-btn active" data-tab="users"><span class="mbn-ico">👥</span><span>Users</span></button>
+      <button type="button" class="mbn-btn" data-tab="sessions"><span class="mbn-ico">🔐</span><span>Sessions</span><span id="mbnSessionsBadge" class="mbn-dot hidden">0</span></button>
+      <button type="button" class="mbn-btn" data-tab="campaigns"><span class="mbn-ico">🚀</span><span>Campaigns</span><span id="mbnCampaignsBadge" class="mbn-dot hidden">0</span></button>
+      <button type="button" class="mbn-btn" data-tab="audit"><span class="mbn-ico">🛡️</span><span>Audit</span><span id="mbnAlertsBadge" class="mbn-dot hidden">0</span></button>
+    </nav>
+  </div>
+
+  <!-- STICKY SAVE BAR -->
+  <div id="saveBar" class="save-bar hidden" role="region" aria-label="Unsaved changes">
+    <span id="saveBarText">1 unsaved change</span>
+    <button type="button" id="discardBtn" class="btn btn-ghost btn-sm" style="color:#e2e8f0;border-color:#334155;">Discard</button>
+    <button type="button" id="saveBtn" class="btn btn-primary btn-sm">Save Changes</button>
+  </div>
+
+  <!-- CAMPAIGN EXECUTION LOGS MODAL -->
+  <div id="logsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="logsModalTitle">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <div>
+          <h2 id="logsModalTitle">Campaign Execution Logs</h2>
+          <p id="logsModalSub">Loading…</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="exportLogsCsvBtn" class="btn btn-secondary btn-sm">Export CSV</button>
+          <button type="button" id="closeLogsModalBtn" class="btn btn-sm btn-ghost">Close</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+        <div class="nav-tabs" role="tablist">
+          <button type="button" class="nav-tab active" data-logtab="activity">Activity Timeline</button>
+          <button type="button" class="nav-tab" data-logtab="recipients">Recipient Logs</button>
+        </div>
+        <input id="logRecipientSearch" type="search" placeholder="Filter phone, status, or error..." class="hidden" style="max-width:260px;" />
+      </div>
+
+      <div id="logsError" class="alert alert-error hidden"></div>
+
+      <div class="modal-scroll">
+        <div id="logPanelActivity">
+          <div id="logConsoleBox" class="log-console">No activity logs recorded.</div>
+        </div>
+        <div id="logPanelRecipients" class="hidden">
+          <div class="table-wrap">
+            <table style="min-width:680px;">
+              <thead>
+                <tr>
+                  <th>Time (IST)</th>
+                  <th>Event</th>
+                  <th>Phone</th>
+                  <th>Status</th>
+                  <th>Message ID</th>
+                  <th>Error</th>
+                </tr>
+              </thead>
+              <tbody id="logRecipientsTbody">
+                <tr><td colspan="6" class="empty-cell">No recipient logs.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE NEW USER MODAL -->
+  <div id="newUserModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="newUserTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="newUserTitle">Create New User</h2>
+          <p>Mirror Meta configuration, balance, and role from an existing user.</p>
+        </div>
+        <button type="button" id="closeNewUserBtn" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+
+      <div id="newUserError" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="newUserForm" autocomplete="off">
+        <div class="field">
+          <label for="newMirrorUser">Mirror User (Copy Configuration From)</label>
+          <select id="newMirrorUser" required></select>
+        </div>
+
+        <div class="mirror-note">
+          Copies <strong>Access Token</strong>, <strong>Graph API Version</strong>, <strong>Default Language</strong>, <strong>Phone Number ID</strong>, <strong>WABA ID</strong>, <strong>Meta App ID</strong>, <strong>Message Balance</strong>, and <strong>Account Type</strong> securely on the server without exposing tokens.
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="newUsername">New Username</label>
+            <input id="newUsername" type="text" placeholder="e.g. sales_team" required />
+          </div>
+          <div class="field">
+            <label for="newPassword">New Password</label>
+            <div class="pw-wrap">
+              <input id="newPassword" type="password" placeholder="Enter password" autocomplete="new-password" required />
+              <button type="button" id="toggleNewPw" class="pw-toggle" aria-label="Show password">Show</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="newMessageBalance">Message Balance (copied, editable)</label>
+            <input id="newMessageBalance" type="number" min="0" step="1" value="0" required />
+          </div>
+          <div class="field">
+            <label for="newAccountType">Account Type (copied, editable)</label>
+            <select id="newAccountType">
+              <option value="user">user</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="newAccountStatus">Account Status</label>
+          <select id="newAccountStatus">
+            <option value="enable">enable</option>
+            <option value="disable">disable</option>
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelNewUserBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="createUserSubmitBtn" class="btn btn-primary">Create User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      // Backend API endpoint
+      const WEBAPP_URL = "https://loocos-webhook.loocos-pizza.workers.dev/";
+      const LAST_USER_KEY = "wacs_admin_last_user";
+      const ADMIN_SESSION_KEY = "wacs_admin_session_token";
+
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        webappUrl: WEBAPP_URL,
+        sessionToken: "",
+        adminUsername: "",
+        originalUsers: [],
+        users: [],
+        revealedRows: new Set(),
+        saving: false,
+        loadingUsers: false,
+        loadingBilling: false,
+        billingCache: null,
+        billingCachedAt: 0,
+        // Live monitoring state
+        activeTab: "users",
+        activeSessions: [],
+        activeCampaigns: [],
+        recentCampaigns: [],
+        loadingOverview: false,
+        autoRefreshTimer: null,
+        modalLogRows: [],
+        modalLogMeta: { username: "", campaign_id: "" },
+      };
+
+      function formatIstDateTime(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso);
+        return new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+          hour12: true,
+        }).format(d) + " IST";
+      }
+
+      let toastTimer = null;
+      function showToast(msg, kind = "info") {
+        const el = $("toast");
+        el.textContent = msg;
+        el.className = `toast ${kind === "ok" ? "ok" : kind === "err" ? "err" : ""}`;
+        el.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add("hidden"), 4500);
+      }
+
+      function validateWebAppUrl(url) {
+        const cleaned = String(url || "").trim();
+        if (!cleaned) throw new Error("Service URL is not configured.");
+        let parsed;
+        try {
+          parsed = new URL(cleaned);
+        } catch (_) {
+          throw new Error("Invalid service URL.");
+        }
+        if (parsed.protocol !== "https:") {
+          throw new Error("Service URL must use HTTPS.");
+        }
+        return cleaned;
+      }
+
+      /**
+       * Send POST with text/plain Content-Type to avoid CORS preflight OPTIONS.
+       */
+      async function callApi(url, payload) {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+          redirect: "follow",
+        });
+        if (!resp.ok) {
+          throw new Error(`Server returned HTTP ${resp.status}.`);
+        }
+        let data;
+        try {
+          data = await resp.json();
+        } catch (_) {
+          throw new Error("Service returned an unexpected response. Please try again later.");
+        }
+        if (!data || typeof data !== "object") {
+          throw new Error("Unexpected response format from server.");
+        }
+        if (data.success !== true) {
+          throw new Error(data.message || "Request rejected.");
+        }
+        return data;
+      }
+
+      function cloneUsers(list) {
+        return list.map((u) => ({
+          original_username: String(u.original_username ?? u.username ?? ""),
+          username: String(u.username ?? ""),
+          password: String(u.password ?? ""),
+          account_type: u.account_type === "admin" ? "admin" : "user",
+          account_status: u.account_status === "disable" ? "disable" : "enable",
+          message_balance: Math.max(0, Math.floor(Number(u.message_balance) || 0)),
+          engine_threshold: Math.max(1, Math.floor(Number(u.engine_threshold) || 200)),
+          engine_below: ["auto", "webapp", "worker", "github"].includes(String(u.engine_below || "").toLowerCase()) ? String(u.engine_below).toLowerCase() : "webapp",
+          engine_above: ["auto", "webapp", "worker", "github"].includes(String(u.engine_above || "").toLowerCase()) ? String(u.engine_above).toLowerCase() : "auto",
+          show_engine_selector: Number(u.show_engine_selector) === 1 ? 1 : 0,
+          rule_engine_enabled: Number(u.rule_engine_enabled) === 1 ? 1 : 0,
+        }));
+      }
+
+      function isRowDirty(idx) {
+        const a = state.users[idx];
+        const b = state.originalUsers[idx];
+        if (!a || !b) return false;
+        return (
+          a.username !== b.username ||
+          a.password !== b.password ||
+          a.account_type !== b.account_type ||
+          a.account_status !== b.account_status ||
+          Number(a.message_balance) !== Number(b.message_balance) ||
+          Number(a.engine_threshold) !== Number(b.engine_threshold) ||
+          a.engine_below !== b.engine_below ||
+          a.engine_above !== b.engine_above ||
+          Number(a.show_engine_selector) !== Number(b.show_engine_selector) ||
+          Number(a.rule_engine_enabled) !== Number(b.rule_engine_enabled)
+        );
+      }
+
+      function getDirtyRows() {
+        const out = [];
+        for (let i = 0; i < state.users.length; i++) {
+          if (isRowDirty(i)) out.push(state.users[i]);
+        }
+        return out;
+      }
+
+      function updateMetricsAndSaveBar() {
+        const total = state.users.length;
+        const enabled = state.users.filter((u) => u.account_status === "enable").length;
+        const disabled = total - enabled;
+        const admins = state.users.filter((u) => u.account_type === "admin").length;
+        const balanceSum = state.users.reduce((acc, u) => acc + (Number(u.message_balance) || 0), 0);
+
+        $("mTotal").textContent = total.toLocaleString();
+        $("mEnabled").textContent = enabled.toLocaleString();
+        $("mDisabled").textContent = disabled.toLocaleString();
+        $("mAdmins").textContent = admins.toLocaleString();
+        $("mBalance").textContent = balanceSum.toLocaleString();
+
+        const dirtyCount = getDirtyRows().length;
+        $("topSaveBtn").disabled = dirtyCount === 0 || state.saving;
+        $("saveBtn").disabled = dirtyCount === 0 || state.saving;
+        $("unsavedBadge").textContent = `${dirtyCount} unsaved`;
+        $("unsavedBadge").classList.toggle("hidden", dirtyCount === 0);
+        $("saveBarText").textContent = dirtyCount === 1 ? "1 user row modified" : `${dirtyCount} user rows modified`;
+        $("saveBar").classList.toggle("hidden", dirtyCount === 0);
+      }
+
+      function renderTable() {
+        const q = $("searchInput").value.trim().toLowerCase();
+        const stFilter = $("statusFilter").value;
+        const typeFilter = $("typeFilter").value;
+        const tbody = $("usersTbody");
+        tbody.textContent = "";
+
+        let renderedCount = 0;
+        state.users.forEach((user, idx) => {
+          if (stFilter && user.account_status !== stFilter) return;
+          if (typeFilter && user.account_type !== typeFilter) return;
+          if (q && !user.username.toLowerCase().includes(q) && !user.original_username.toLowerCase().includes(q)) return;
+          renderedCount++;
+
+          const isSelf = user.original_username === state.adminUsername;
+          const tr = document.createElement("tr");
+          if (isRowDirty(idx)) tr.classList.add("dirty");
+          if (user.account_status === "disable") tr.classList.add("disabled-row");
+
+          // Username cell
+          const tdUser = document.createElement("td");
+          tdUser.className = "cell-user";
+          const inUser = document.createElement("input");
+          inUser.type = "text";
+          inUser.value = user.username;
+          inUser.setAttribute("aria-label", `Username for ${user.original_username}`);
+          inUser.addEventListener("input", () => {
+            state.users[idx].username = inUser.value;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          tdUser.appendChild(inUser);
+          if (isSelf) {
+            const tag = document.createElement("div");
+            tag.className = "self-tag";
+            tag.textContent = "You (active admin)";
+            tdUser.appendChild(tag);
+          }
+
+          // Password cell (masked by default with per-row reveal)
+          const tdPw = document.createElement("td");
+          tdPw.className = "cell-pw";
+          const pwWrap = document.createElement("div");
+          pwWrap.className = "pw-wrap";
+          const inPw = document.createElement("input");
+          const revealed = state.revealedRows.has(user.original_username);
+          inPw.type = revealed ? "text" : "password";
+          inPw.value = user.password;
+          inPw.placeholder = "Unchanged (type to reset)";
+          inPw.autocomplete = "new-password";
+          inPw.setAttribute("aria-label", `Password for ${user.original_username}`);
+          inPw.addEventListener("input", () => {
+            state.users[idx].password = inPw.value;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          const btnReveal = document.createElement("button");
+          btnReveal.type = "button";
+          btnReveal.className = "pw-toggle";
+          btnReveal.textContent = revealed ? "Hide" : "Show";
+          btnReveal.addEventListener("click", () => {
+            if (state.revealedRows.has(user.original_username)) {
+              state.revealedRows.delete(user.original_username);
+              inPw.type = "password";
+              btnReveal.textContent = "Show";
+            } else {
+              state.revealedRows.add(user.original_username);
+              inPw.type = "text";
+              btnReveal.textContent = "Hide";
+            }
+          });
+          pwWrap.appendChild(inPw);
+          pwWrap.appendChild(btnReveal);
+          tdPw.appendChild(pwWrap);
+
+          // Account Type cell
+          const tdType = document.createElement("td");
+          tdType.className = "cell-type";
+          const selType = document.createElement("select");
+          selType.setAttribute("aria-label", `Account type for ${user.original_username}`);
+          ["user", "admin"].forEach((val) => {
+            const opt = document.createElement("option");
+            opt.value = val;
+            opt.textContent = val;
+            selType.appendChild(opt);
+          });
+          selType.value = user.account_type;
+          if (isSelf) selType.disabled = true;
+          selType.addEventListener("change", () => {
+            state.users[idx].account_type = selType.value;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          tdType.appendChild(selType);
+
+          // Account Status cell
+          const tdStatus = document.createElement("td");
+          tdStatus.className = "cell-status";
+          const selStatus = document.createElement("select");
+          selStatus.setAttribute("aria-label", `Account status for ${user.original_username}`);
+          selStatus.className = user.account_status === "enable" ? "status-enable" : "status-disable";
+          [
+            { value: "enable", label: "enable" },
+            { value: "disable", label: "disable" },
+          ].forEach((item) => {
+            const opt = document.createElement("option");
+            opt.value = item.value;
+            opt.textContent = item.label;
+            selStatus.appendChild(opt);
+          });
+          selStatus.value = user.account_status;
+          if (isSelf) selStatus.disabled = true;
+          selStatus.addEventListener("change", () => {
+            state.users[idx].account_status = selStatus.value;
+            selStatus.className = selStatus.value === "enable" ? "status-enable" : "status-disable";
+            tr.classList.toggle("disabled-row", selStatus.value === "disable");
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          tdStatus.appendChild(selStatus);
+
+          // Message Balance cell
+          const tdBal = document.createElement("td");
+          tdBal.className = "cell-balance";
+          const balWrap = document.createElement("div");
+          balWrap.className = "balance-control";
+          const inBal = document.createElement("input");
+          inBal.type = "number";
+          inBal.min = "0";
+          inBal.step = "1";
+          inBal.value = String(user.message_balance);
+          inBal.setAttribute("aria-label", `Message balance for ${user.original_username}`);
+          inBal.addEventListener("input", () => {
+            const v = Math.max(0, Math.floor(Number(inBal.value) || 0));
+            state.users[idx].message_balance = v;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          balWrap.appendChild(inBal);
+          [100, 500].forEach((delta) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "nudge-btn";
+            btn.textContent = `+${delta}`;
+            btn.title = `Add ${delta} messages`;
+            btn.addEventListener("click", () => {
+              const next = Math.max(0, (Number(state.users[idx].message_balance) || 0) + delta);
+              state.users[idx].message_balance = next;
+              inBal.value = String(next);
+              tr.classList.toggle("dirty", isRowDirty(idx));
+              updateMetricsAndSaveBar();
+            });
+            balWrap.appendChild(btn);
+          });
+          tdBal.appendChild(balWrap);
+
+          // Preferred Sending Engine Rule cell (pure DOM construction)
+          const tdEng = document.createElement("td");
+          tdEng.style.minWidth = "255px";
+          const engWrap = document.createElement("div");
+          engWrap.style.display = "flex";
+          engWrap.style.flexDirection = "column";
+          engWrap.style.gap = "4px";
+          const engineOptions = [
+            { value: "webapp", label: "Cloud Background" },
+            { value: "worker", label: "Local Worker" },
+            { value: "github", label: "Cloud Turbo" },
+            { value: "auto", label: "Auto (Worker→Turbo)" },
+          ];
+          const makeEngSelect = (currentVal, ariaLabel, onChangeFn) => {
+            const sel = document.createElement("select");
+            sel.style.padding = "4px 6px";
+            sel.style.fontSize = "11.5px";
+            sel.style.width = "142px";
+            sel.setAttribute("aria-label", ariaLabel);
+            engineOptions.forEach((o) => {
+              const opt = document.createElement("option");
+              opt.value = o.value;
+              opt.textContent = o.label;
+              sel.appendChild(opt);
+            });
+            sel.value = currentVal;
+            sel.addEventListener("change", () => onChangeFn(sel.value));
+            return sel;
+          };
+
+          const row1 = document.createElement("div");
+          row1.style.display = "flex";
+          row1.style.alignItems = "center";
+          row1.style.gap = "4px";
+          const lblLt = document.createElement("span");
+          lblLt.className = "small muted";
+          lblLt.textContent = "<";
+          lblLt.style.margin = "0";
+          const inTh = document.createElement("input");
+          inTh.type = "number";
+          inTh.min = "1";
+          inTh.max = "100000";
+          inTh.step = "1";
+          inTh.value = String(user.engine_threshold);
+          inTh.style.width = "64px";
+          inTh.style.padding = "4px 6px";
+          inTh.style.fontSize = "11.5px";
+          inTh.setAttribute("aria-label", `Message threshold for ${user.original_username}`);
+          const selBelow = makeEngSelect(user.engine_below, `Engine below threshold for ${user.original_username}`, (val) => {
+            state.users[idx].engine_below = val;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          const row2 = document.createElement("div");
+          row2.style.display = "flex";
+          row2.style.alignItems = "center";
+          row2.style.gap = "4px";
+          const lblGe = document.createElement("span");
+          lblGe.className = "small muted";
+          lblGe.style.margin = "0";
+          lblGe.style.minWidth = "72px";
+          lblGe.textContent = `≥ ${user.engine_threshold}:`;
+          const selAbove = makeEngSelect(user.engine_above, `Engine at or above threshold for ${user.original_username}`, (val) => {
+            state.users[idx].engine_above = val;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          inTh.addEventListener("input", () => {
+            const v = Math.max(1, Math.min(100000, Math.floor(Number(inTh.value) || 200)));
+            state.users[idx].engine_threshold = v;
+            lblGe.textContent = `≥ ${v}:`;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          row1.appendChild(lblLt);
+          row1.appendChild(inTh);
+          row1.appendChild(selBelow);
+          row2.appendChild(lblGe);
+          row2.appendChild(selAbove);
+          const row3 = document.createElement("label");
+          row3.style.display = "flex";
+          row3.style.alignItems = "center";
+          row3.style.gap = "5px";
+          row3.style.fontSize = "11px";
+          row3.style.color = "#475569";
+          row3.style.cursor = "pointer";
+          const chkVis = document.createElement("input");
+          chkVis.type = "checkbox";
+          chkVis.checked = Number(user.show_engine_selector) === 1;
+          chkVis.style.width = "13px";
+          chkVis.style.height = "13px";
+          chkVis.addEventListener("change", () => {
+            state.users[idx].show_engine_selector = chkVis.checked ? 1 : 0;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          const visTxt = document.createElement("span");
+          visTxt.textContent = "Show Sending Engine to user";
+          row3.appendChild(chkVis);
+          row3.appendChild(visTxt);
+          const row4 = document.createElement("label");
+          row4.style.display = "flex";
+          row4.style.alignItems = "center";
+          row4.style.gap = "5px";
+          row4.style.fontSize = "11px";
+          row4.style.color = "#475569";
+          row4.style.cursor = "pointer";
+          const chkRe = document.createElement("input");
+          chkRe.type = "checkbox";
+          chkRe.checked = Number(user.rule_engine_enabled) === 1;
+          chkRe.style.width = "13px";
+          chkRe.style.height = "13px";
+          chkRe.addEventListener("change", () => {
+            state.users[idx].rule_engine_enabled = chkRe.checked ? 1 : 0;
+            tr.classList.toggle("dirty", isRowDirty(idx));
+            updateMetricsAndSaveBar();
+          });
+          const reTxt = document.createElement("span");
+          reTxt.textContent = "Enable Rule Engine";
+          row4.appendChild(chkRe);
+          row4.appendChild(reTxt);
+          engWrap.appendChild(row1);
+          engWrap.appendChild(row2);
+          engWrap.appendChild(row3);
+          engWrap.appendChild(row4);
+          tdEng.appendChild(engWrap);
+
+          tr.appendChild(tdUser);
+          tr.appendChild(tdPw);
+          tr.appendChild(tdType);
+          tr.appendChild(tdStatus);
+          tr.appendChild(tdBal);
+          tr.appendChild(tdEng);
+          tbody.appendChild(tr);
+        });
+
+        if (renderedCount === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6;
+          td.className = "empty-cell";
+          td.textContent = "No matching users found.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        }
+
+        updateMetricsAndSaveBar();
+      }
+
+      function showApp(adminUsername, users) {
+        document.documentElement.classList.remove("auth-checking");
+        state.adminUsername = adminUsername;
+        state.originalUsers = cloneUsers(users);
+        state.users = cloneUsers(users);
+        state.revealedRows.clear();
+        $("adminChip").textContent = `Admin: ${adminUsername}`;
+        $("loginView").classList.add("hidden");
+        $("appView").classList.remove("hidden");
+        $("tableError").classList.add("hidden");
+        renderTable();
+        loadOverview(true);
+        if (typeof startAdminLive === "function") startAdminLive();
+      }
+
+      // ---- Admin Tabs ----
+      function switchAdminTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll("header .nav-tab[data-tab], .mobile-bottom-nav .mbn-btn[data-tab]").forEach((b) => {
+          const on = b.dataset.tab === tab;
+          b.classList.toggle("active", on);
+          if (b.classList.contains("nav-tab")) b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+        if (tab === "sessions" || tab === "campaigns") loadOverview(false);
+      }
+      document.querySelectorAll("header .nav-tab[data-tab], .mobile-bottom-nav .mbn-btn[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchAdminTab(btn.dataset.tab));
+      });
+
+      function makeBadge(text, cls) {
+        const span = document.createElement("span");
+        span.className = `badge ${cls}`;
+        span.textContent = text;
+        return span;
+      }
+
+      function makeCode(text) {
+        const span = document.createElement("span");
+        span.className = "code-chip";
+        span.textContent = text;
+        return span;
+      }
+
+      function statusBadgeClass(st) {
+        const s = String(st || "").toLowerCase();
+        if (s === "completed" || s === "sent" || s === "approved") return "badge-green";
+        if (["rejected", "error", "failed", "stopped_by_admin", "cancelled"].includes(s)) return "badge-red";
+        if (s === "refunded") return "badge-blue";
+        return "badge-amber";
+      }
+
+      async function loadOverview(silent = false) {
+        if (!state.sessionToken || state.loadingOverview) return;
+        state.loadingOverview = true;
+        if (!silent) {
+          $("sessionsError").classList.add("hidden");
+          $("campaignsError").classList.add("hidden");
+          $("refreshSessionsBtn").disabled = true;
+          $("refreshCampaignsBtn").disabled = true;
+        }
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_get_overview",
+            session_token: state.sessionToken,
+          });
+          const d = res.data || {};
+          state.activeSessions = Array.isArray(d.active_sessions) ? d.active_sessions : [];
+          state.activeCampaigns = Array.isArray(d.active_campaigns) ? d.active_campaigns : [];
+          state.recentCampaigns = Array.isArray(d.recent_campaigns) ? d.recent_campaigns : [];
+          renderWorkerStatusCard(d.worker_status || null);
+          renderReHelpersAdminCard(d.re_helper_status || null);
+          if (d.checked_at) {
+            const stamp = `Last updated: ${formatIstDateTime(d.checked_at)}`;
+            $("sessionsMeta").textContent = `View live signed-in sessions and terminate access immediately. • ${stamp}`;
+            $("campaignsMeta").textContent = `Monitor execution progress across all users and stop running campaigns anytime (unsent messages are refunded). • ${stamp}`;
+          }
+          renderSessions();
+          renderCampaigns();
+          renderHealthAlerts(Array.isArray(d.health_alerts) ? d.health_alerts : []);
+          renderAuditLogs(Array.isArray(d.audit_logs) ? d.audit_logs : []);
+          const r2Badge = $("r2StatusBadge");
+          if (r2Badge) {
+            if (d.r2_enabled) { r2Badge.className = "badge badge-green"; r2Badge.textContent = "Media: High-Capacity (5 MB / 16 MB)"; }
+            else { r2Badge.className = "badge badge-neutral"; r2Badge.textContent = "Media: Standard (1.2 MB)"; }
+          }
+          if (!silent) showToast("Refreshed live monitor data.", "ok");
+        } catch (err) {
+          if (!silent) {
+            $("sessionsError").textContent = err.message;
+            $("sessionsError").classList.remove("hidden");
+            $("campaignsError").textContent = err.message;
+            $("campaignsError").classList.remove("hidden");
+            showToast(err.message, "err");
+          }
+        } finally {
+          state.loadingOverview = false;
+          $("refreshSessionsBtn").disabled = false;
+          $("refreshCampaignsBtn").disabled = false;
+        }
+      }
+
+      function renderHealthAlerts(alerts) {
+        const wrap = $("healthAlertsWrap");
+        const tabB = $("alertsTabBadge");
+        const mbnB = $("mbnAlertsBadge");
+        const list = Array.isArray(alerts) ? alerts : [];
+        if (tabB) { tabB.textContent = String(list.length); tabB.classList.toggle("hidden", list.length === 0); tabB.classList.toggle("live", list.length > 0); }
+        if (mbnB) { mbnB.textContent = String(list.length); mbnB.classList.toggle("hidden", list.length === 0); }
+        wrap.textContent = "";
+        if (!list.length) { wrap.classList.add("hidden"); return; }
+        wrap.classList.remove("hidden");
+        list.forEach((a) => {
+          const box = document.createElement("div");
+          box.className = a.level === "error" ? "alert alert-error" : "inline-warn";
+          box.style.marginBottom = "6px";
+          box.style.marginTop = "0";
+          const strong = document.createElement("strong");
+          strong.textContent = a.title || "Alert";
+          const span = document.createElement("span");
+          span.textContent = a.detail ? ` — ${a.detail}` : "";
+          box.appendChild(strong);
+          box.appendChild(span);
+          wrap.appendChild(box);
+        });
+      }
+
+      function renderAuditLogs(logs) {
+        const tbody = $("auditTbody");
+        tbody.textContent = "";
+        const list = Array.isArray(logs) ? logs : [];
+        if (!list.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 5; td.className = "empty-cell"; td.textContent = "No audit log entries yet.";
+          tr.appendChild(td); tbody.appendChild(tr); return;
+        }
+        list.forEach((row) => {
+          const tr = document.createElement("tr");
+          const cells = [
+            formatIstDateTime(row.created_at),
+            row.actor || "—",
+            row.action || "—",
+            row.target || "—",
+            row.detail || "—",
+          ];
+          cells.forEach((txt, i) => {
+            const td = document.createElement("td");
+            if (i === 2) td.appendChild(makeBadge(txt, "badge-blue"));
+            else td.textContent = txt;
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+      }
+
+      $("refreshAuditBtn").addEventListener("click", async () => {
+        try {
+          const res = await callApi(state.webappUrl, { action: "admin_get_audit_logs", session_token: state.sessionToken });
+          renderAuditLogs((res.data && res.data.audit_logs) || []);
+          showToast("Audit logs refreshed.", "ok");
+        } catch (err) { showToast(err.message, "err"); }
+      });
+      $("runHousekeepingBtn").addEventListener("click", async () => {
+        const btn = $("runHousekeepingBtn");
+        btn.disabled = true; btn.textContent = "Cleaning…";
+        try {
+          const res = await callApi(state.webappUrl, { action: "admin_run_housekeeping", session_token: state.sessionToken });
+          $("maintenanceResult").textContent = res.message || "Cleanup completed.";
+          $("maintenanceResult").classList.remove("hidden");
+          loadOverview(true);
+        } catch (err) { showToast(err.message, "err"); }
+        finally { btn.disabled = false; btn.textContent = "Run Cleanup Now"; }
+      });
+      $("runArchiveBtn").addEventListener("click", async () => {
+        const days = parseInt($("archiveDaysSelect").value, 10) || 90;
+        const deleteOnly = $("archiveDeleteOnly").checked;
+        if (!confirm(`${deleteOnly ? "Permanently delete" : "Archive"} delivery events older than ${days} days (up to 500 per click)?`)) return;
+        const btn = $("runArchiveBtn");
+        btn.disabled = true; btn.textContent = "Processing…";
+        try {
+          const res = await callApi(state.webappUrl, { action: "admin_archive_events", session_token: state.sessionToken, older_than_days: days, delete_only: deleteOnly });
+          $("maintenanceResult").textContent = res.message || "Done.";
+          $("maintenanceResult").classList.remove("hidden");
+          loadOverview(true);
+        } catch (err) { showToast(err.message, "err"); }
+        finally { btn.disabled = false; btn.textContent = "Archive Old Events"; }
+      });
+
+      function renderSessions() {
+        const all = state.activeSessions;
+        const uniqueUsers = new Set(all.map((s) => s.username)).size;
+        const adminCount = all.filter((s) => s.role === "admin").length;
+        $("sTotal").textContent = String(all.length);
+        $("sUnique").textContent = String(uniqueUsers);
+        $("sAdmins").textContent = String(adminCount);
+        $("sUsers").textContent = String(all.length - adminCount);
+        $("sessionsTabBadge").textContent = String(all.length);
+        const msb = $("mbnSessionsBadge");
+        if (msb) { msb.textContent = String(all.length); msb.classList.toggle("hidden", all.length === 0); }
+
+        const q = $("sessionSearch").value.trim().toLowerCase();
+        const rf = $("sessionRoleFilter").value;
+        const filtered = all.filter((s) => {
+          if (rf && s.role !== rf) return false;
+          if (q && !String(s.username || "").toLowerCase().includes(q) && !String(s.session_id || "").toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const countsByUser = {};
+        all.forEach((s) => { countsByUser[s.username] = (countsByUser[s.username] || 0) + 1; });
+
+        const tbody = $("sessionsTbody");
+        tbody.textContent = "";
+        if (!filtered.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 7;
+          td.className = "empty-cell";
+          td.textContent = "No active sessions match your filter.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        filtered.forEach((sess) => {
+          const tr = document.createElement("tr");
+
+          const tdU = document.createElement("td");
+          const strong = document.createElement("strong");
+          strong.textContent = sess.username;
+          tdU.appendChild(strong);
+          if (sess.is_current) {
+            const cur = document.createElement("span");
+            cur.className = "self-tag";
+            cur.style.marginLeft = "6px";
+            cur.textContent = "(Current)";
+            tdU.appendChild(cur);
+          }
+
+          const tdRole = document.createElement("td");
+          tdRole.appendChild(makeBadge(sess.role || "user", sess.role === "admin" ? "badge-blue" : "badge-neutral"));
+
+          const tdSid = document.createElement("td");
+          tdSid.appendChild(makeCode(sess.session_id || "—"));
+
+          const tdCr = document.createElement("td");
+          tdCr.textContent = formatIstDateTime(sess.created_at) || "—";
+
+          const tdLa = document.createElement("td");
+          tdLa.textContent = formatIstDateTime(sess.last_seen_at) || "—";
+
+          const tdEx = document.createElement("td");
+          tdEx.textContent = formatIstDateTime(sess.expires_at) || "—";
+
+          const tdAct = document.createElement("td");
+          tdAct.style.whiteSpace = "nowrap";
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex";
+          wrap.style.gap = "6px";
+
+          if (sess.is_current) {
+            wrap.appendChild(makeBadge("Current", "badge-green"));
+          } else {
+            const termBtn = document.createElement("button");
+            termBtn.type = "button";
+            termBtn.className = "btn btn-danger btn-xs";
+            termBtn.textContent = "Terminate";
+            termBtn.addEventListener("click", () => terminateSession({ session_id: sess.session_id }, `Terminate session ${sess.session_id} for "${sess.username}"?`));
+            wrap.appendChild(termBtn);
+
+            if ((countsByUser[sess.username] || 0) > 1) {
+              const allBtn = document.createElement("button");
+              allBtn.type = "button";
+              allBtn.className = "btn btn-secondary btn-xs";
+              allBtn.textContent = "End All";
+              allBtn.addEventListener("click", () => terminateSession({ username: sess.username }, `Terminate ALL sessions for "${sess.username}"?`));
+              wrap.appendChild(allBtn);
+            }
+          }
+          tdAct.appendChild(wrap);
+
+          tr.appendChild(tdU);
+          tr.appendChild(tdRole);
+          tr.appendChild(tdSid);
+          tr.appendChild(tdCr);
+          tr.appendChild(tdLa);
+          tr.appendChild(tdEx);
+          tr.appendChild(tdAct);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function terminateSession(payload, confirmMsg) {
+        if (!confirm(confirmMsg)) return;
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_terminate_session",
+            session_token: state.sessionToken,
+            ...payload,
+          });
+          if (res.data && Array.isArray(res.data.active_sessions)) {
+            state.activeSessions = res.data.active_sessions;
+            renderSessions();
+          }
+          showToast(res.message || "Session terminated.", "ok");
+        } catch (err) {
+          showToast(err.message, "err");
+        }
+      }
+
+      async function reHelperAdminAction(action, payload, confirmMsg) {
+        if (confirmMsg && !window.confirm(confirmMsg)) return;
+        try {
+          const res = await callApi(state.webappUrl, {
+            action,
+            session_token: state.sessionToken,
+            all_users: true,
+            ...payload,
+          });
+          if (res.data && res.data.helper_status) {
+            renderReHelpersAdminCard(res.data.helper_status);
+          }
+          showToast(res.message || "Updated Rule Engine helper.", "ok");
+        } catch (err) {
+          showToast(`Rule Engine helper action failed: ${err.message}`, "err");
+        }
+      }
+
+      function renderReHelpersAdminCard(hs) {
+        const snap = hs || { pending_helpers: [], helpers: [] };
+        const pending = Array.isArray(snap.pending_helpers) ? snap.pending_helpers : [];
+        const helpers = Array.isArray(snap.helpers) ? snap.helpers : [];
+
+        const pCard = $("pendingReHelpersCard");
+        pCard.classList.toggle("hidden", pending.length === 0);
+        $("pendingReHelpersBadge").textContent = `${pending.length} pending`;
+        const pBody = $("pendingReHelpersTbody");
+        pBody.textContent = "";
+        pending.forEach((p) => {
+          const tr = document.createElement("tr");
+          const tdCode = document.createElement("td");
+          const codeEl = document.createElement("code");
+          codeEl.style.fontWeight = "800";
+          codeEl.style.background = "#fef3c7";
+          codeEl.style.color = "#92400e";
+          codeEl.textContent = p.pairing_code || "—";
+          tdCode.appendChild(codeEl);
+
+          const tdUser = document.createElement("td");
+          const uStrong = document.createElement("strong");
+          uStrong.textContent = p.username || "—";
+          tdUser.appendChild(uStrong);
+
+          const tdDb = document.createElement("td");
+          tdDb.textContent = p.db_name || "customer.db";
+
+          const tdHost = document.createElement("td");
+          tdHost.textContent = `${p.hostname || "—"} (${p.os_info || "—"})`;
+
+          const tdReq = document.createElement("td");
+          tdReq.className = "mono";
+          tdReq.textContent = formatIstDateTime(p.requested_at);
+
+          const tdAct = document.createElement("td");
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex";
+          wrap.style.gap = "6px";
+          const okBtn = document.createElement("button");
+          okBtn.type = "button";
+          okBtn.className = "btn btn-primary btn-sm";
+          okBtn.textContent = "Approve";
+          okBtn.addEventListener("click", () => reHelperAdminAction("re_approve_helper", { device_id: p.device_id, label: p.label || p.hostname || p.device_id }));
+          const rejBtn = document.createElement("button");
+          rejBtn.type = "button";
+          rejBtn.className = "btn btn-danger btn-sm";
+          rejBtn.textContent = "Reject";
+          rejBtn.addEventListener("click", () => reHelperAdminAction("re_reject_helper", { device_id: p.device_id }, `Reject Rule Engine helper "${p.hostname || p.device_id}" for ${p.username}?`));
+          wrap.appendChild(okBtn);
+          wrap.appendChild(rejBtn);
+          tdAct.appendChild(wrap);
+
+          tr.appendChild(tdCode);
+          tr.appendChild(tdUser);
+          tr.appendChild(tdDb);
+          tr.appendChild(tdHost);
+          tr.appendChild(tdReq);
+          tr.appendChild(tdAct);
+          pBody.appendChild(tr);
+        });
+
+        const tbody = $("reHelpersAdminTbody");
+        tbody.textContent = "";
+        if (!helpers.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 7;
+          td.className = "empty-cell";
+          td.textContent = "No Rule Engine helpers approved yet.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        helpers.forEach((h) => {
+          const tr = document.createElement("tr");
+          const tdUser = document.createElement("td");
+          const us = document.createElement("strong");
+          us.textContent = h.username || "—";
+          tdUser.appendChild(us);
+
+          const tdLbl = document.createElement("td");
+          tdLbl.textContent = h.label || h.device_id;
+
+          const tdId = document.createElement("td");
+          const idc = document.createElement("code");
+          idc.textContent = h.device_id;
+          tdId.appendChild(idc);
+
+          const tdDb = document.createElement("td");
+          tdDb.textContent = h.db_name || "customer.db";
+
+          const tdSt = document.createElement("td");
+          const stCls = h.status === "approved" ? (h.online ? "badge-green" : "badge-amber") : "badge-red";
+          const stTxt = h.status === "approved" ? (h.online ? "Online" : "Offline") : h.status;
+          tdSt.appendChild(makeBadge(stTxt, stCls));
+
+          const tdHb = document.createElement("td");
+          tdHb.className = "mono";
+          tdHb.textContent = h.last_heartbeat_at ? formatIstDateTime(h.last_heartbeat_at) : "—";
+
+          const tdAct = document.createElement("td");
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex";
+          wrap.style.gap = "6px";
+          if (h.status === "approved") {
+            const rBtn = document.createElement("button");
+            rBtn.type = "button";
+            rBtn.className = "btn btn-danger btn-sm";
+            rBtn.textContent = "Revoke";
+            rBtn.addEventListener("click", () => reHelperAdminAction("re_revoke_helper", { device_id: h.device_id }, `Revoke Rule Engine helper "${h.label}" for ${h.username}?`));
+            wrap.appendChild(rBtn);
+          }
+          const dBtn = document.createElement("button");
+          dBtn.type = "button";
+          dBtn.className = "btn btn-ghost btn-sm";
+          dBtn.textContent = "Remove";
+          dBtn.addEventListener("click", () => reHelperAdminAction("re_remove_helper", { device_id: h.device_id }, `Remove helper "${h.label || h.device_id}" from registry?`));
+          wrap.appendChild(dBtn);
+          tdAct.appendChild(wrap);
+
+          tr.appendChild(tdUser);
+          tr.appendChild(tdLbl);
+          tr.appendChild(tdId);
+          tr.appendChild(tdDb);
+          tr.appendChild(tdSt);
+          tr.appendChild(tdHb);
+          tr.appendChild(tdAct);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function workerAdminAction(action, payload, confirmMsg) {
+        if (confirmMsg && !confirm(confirmMsg)) return;
+        try {
+          const res = await callApi(state.webappUrl, {
+            action,
+            session_token: state.sessionToken,
+            ...payload,
+          });
+          if (res.data && res.data.worker_status) {
+            renderWorkerStatusCard(res.data.worker_status);
+          }
+          showToast(res.message || "Updated worker device.", "ok");
+        } catch (err) {
+          showToast(err.message, "err");
+        }
+      }
+
+      function renderWorkerStatusCard(ws) {
+        const snap = ws || { online: false, online_count: 0, idle_count: 0, busy_count: 0, pending_count: 0, total_registered: 0, total_sent_today: 0, pending_workers: [], workers: [] };
+        const pending = Array.isArray(snap.pending_workers) ? snap.pending_workers : [];
+        state.pendingWorkersCount = pending.length;
+        const workers = Array.isArray(snap.workers) ? snap.workers : [];
+        const oc = Number(snap.online_count) || 0;
+        const tot = Number(snap.total_registered) || workers.filter(w => w.status === "approved").length;
+        const stEl = $("wStatusText");
+        stEl.textContent = `${oc} / ${tot}`;
+        stEl.className = oc > 0 ? "text-green" : "muted";
+        $("wHost").textContent = `${Number(snap.idle_count) || 0} / ${Number(snap.busy_count) || 0}`;
+        $("wLastSeen").textContent = snap.last_heartbeat_at ? formatIstDateTime(snap.last_heartbeat_at) : "Never connected";
+        $("wSentToday").textContent = Number(snap.total_sent_today ?? snap.sent_today ?? 0).toLocaleString();
+
+        // Update Campaigns & Logs tab badge immediately (shows active + pending approvals)
+        const cBadge = $("campaignsTabBadge");
+        const actLen = (state.activeCampaigns || []).length;
+        cBadge.textContent = pending.length > 0 ? `${actLen}+${pending.length}` : String(actLen);
+        cBadge.classList.toggle("live", actLen > 0 || pending.length > 0);
+        const mcb = $("mbnCampaignsBadge");
+        if (mcb) { mcb.textContent = cBadge.textContent; mcb.classList.toggle("hidden", actLen === 0 && pending.length === 0); }
+
+        // Update Pending Approvals Card
+        const pCard = $("pendingWorkersCard");
+        pCard.classList.toggle("hidden", pending.length === 0);
+        $("pendingWorkersBadge").textContent = `${pending.length} pending`;
+        const pBody = $("pendingWorkersTbody");
+        pBody.textContent = "";
+        pending.forEach((p) => {
+          const tr = document.createElement("tr");
+
+          const tdCode = document.createElement("td");
+          const codeEl = makeCode(p.pairing_code || "—");
+          codeEl.style.fontWeight = "800";
+          codeEl.style.fontSize = "13px";
+          codeEl.style.letterSpacing = "0.06em";
+          tdCode.appendChild(codeEl);
+
+          const tdDid = document.createElement("td"); tdDid.appendChild(makeCode(p.device_id));
+
+          const tdHost = document.createElement("td");
+          tdHost.textContent = `${p.hostname || "Unknown"}${p.os_info ? ` (${p.os_info})` : ""}`;
+
+          const tdReq = document.createElement("td");
+          tdReq.textContent = formatIstDateTime(p.requested_at) || "—";
+          tdReq.style.whiteSpace = "nowrap";
+
+          const tdLbl = document.createElement("td");
+          const inLbl = document.createElement("input");
+          inLbl.type = "text";
+          inLbl.value = p.worker_id || p.hostname || p.device_id;
+          inLbl.style.minWidth = "140px";
+          inLbl.maxLength = 64;
+          inLbl.setAttribute("aria-label", `Worker label for ${p.device_id}`);
+          tdLbl.appendChild(inLbl);
+
+          const tdAct = document.createElement("td");
+          tdAct.style.whiteSpace = "nowrap";
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex"; wrap.style.gap = "6px";
+
+          const btnApp = document.createElement("button");
+          btnApp.type = "button";
+          btnApp.className = "btn btn-primary btn-xs";
+          btnApp.textContent = "Approve";
+          btnApp.addEventListener("click", () => {
+            const label = inLbl.value.trim() || p.hostname || p.device_id;
+            workerAdminAction(
+              "admin_approve_worker",
+              { device_id: p.device_id, worker_id: label },
+              `Approve machine "${label}" (Pairing Code: ${p.pairing_code})?\nA unique API key will be auto-generated and delivered once to that PC.`
+            );
+          });
+
+          const btnRej = document.createElement("button");
+          btnRej.type = "button";
+          btnRej.className = "btn btn-danger btn-xs";
+          btnRej.textContent = "Reject";
+          btnRej.addEventListener("click", () => {
+            workerAdminAction(
+              "admin_reject_worker",
+              { device_id: p.device_id },
+              `Reject enrollment request from "${p.hostname || p.device_id}"?`
+            );
+          });
+
+          wrap.appendChild(btnApp);
+          wrap.appendChild(btnRej);
+          tdAct.appendChild(wrap);
+
+          [tdCode, tdDid, tdHost, tdReq, tdLbl, tdAct].forEach((td) => tr.appendChild(td));
+          pBody.appendChild(tr);
+        });
+
+        // Update Approved / Registered Workers Table
+        const tbody = $("workersTbody");
+        tbody.textContent = "";
+        if (!workers.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 8;
+          td.className = "empty-cell";
+          td.textContent = "No worker machines approved yet. Run worker.py on a PC to send an approval request.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        workers.forEach((w) => {
+          const tr = document.createElement("tr");
+          const tdId = document.createElement("td");
+          const strong = document.createElement("strong");
+          strong.textContent = w.worker_id || "—";
+          tdId.appendChild(strong);
+          if (w.approved_by) {
+            const sub = document.createElement("div");
+            sub.className = "small muted";
+            sub.textContent = `Approved by ${w.approved_by}`;
+            tdId.appendChild(sub);
+          }
+
+          const tdDid = document.createElement("td"); tdDid.appendChild(makeCode(w.device_id || "—"));
+          const tdH = document.createElement("td"); tdH.textContent = `${w.hostname || "—"}${w.os_info ? ` (${w.os_info})` : ""}`;
+
+          const tdSt = document.createElement("td");
+          if (w.status === "revoked") tdSt.appendChild(makeBadge("Revoked", "badge-red"));
+          else if (w.status === "rejected") tdSt.appendChild(makeBadge("Rejected", "badge-red"));
+          else if (w.key_pending_pickup) tdSt.appendChild(makeBadge("Awaiting Key Pickup", "badge-amber"));
+          else if (w.online) tdSt.appendChild(makeBadge(w.busy ? "Busy" : "Online (Idle)", w.busy ? "badge-amber" : "badge-green"));
+          else tdSt.appendChild(makeBadge("Offline", "badge-neutral"));
+
+          const tdC = document.createElement("td");
+          if (w.active_campaign_id) tdC.appendChild(makeCode(`#${w.active_campaign_id}`)); else tdC.textContent = "—";
+          const tdS = document.createElement("td"); tdS.textContent = Number(w.sent_today || 0).toLocaleString();
+          const tdL = document.createElement("td"); tdL.textContent = w.last_heartbeat_at ? formatIstDateTime(w.last_heartbeat_at) : "—"; tdL.style.whiteSpace = "nowrap";
+
+          const tdAct = document.createElement("td");
+          tdAct.style.whiteSpace = "nowrap";
+          const awrap = document.createElement("div");
+          awrap.style.display = "flex"; awrap.style.gap = "6px";
+          if (w.status === "approved") {
+            const rBtn = document.createElement("button");
+            rBtn.type = "button";
+            rBtn.className = "btn btn-danger btn-xs";
+            rBtn.textContent = "Revoke";
+            rBtn.addEventListener("click", () => workerAdminAction(
+              "admin_revoke_worker",
+              { device_id: w.device_id },
+              `Revoke worker "${w.worker_id}"?\nIts API key will stop working immediately. Other workers are unaffected.`
+            ));
+            awrap.appendChild(rBtn);
+          }
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-ghost btn-xs";
+          delBtn.textContent = "Remove";
+          delBtn.addEventListener("click", () => workerAdminAction(
+            "admin_remove_worker",
+            { device_id: w.device_id },
+            `Remove device "${w.worker_id || w.device_id}" from the registry?`
+          ));
+          awrap.appendChild(delBtn);
+          tdAct.appendChild(awrap);
+
+          [tdId, tdDid, tdH, tdSt, tdC, tdS, tdL, tdAct].forEach((td) => tr.appendChild(td));
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderCampaigns() {
+        const active = state.activeCampaigns;
+        const badge = $("campaignsTabBadge");
+        const pCount = (state.pendingWorkersCount || 0);
+        badge.textContent = pCount > 0 ? `${active.length}+${pCount}` : String(active.length);
+        badge.classList.toggle("live", active.length > 0 || pCount > 0);
+        const mcb2 = $("mbnCampaignsBadge");
+        if (mcb2) { mcb2.textContent = badge.textContent; mcb2.classList.toggle("hidden", active.length === 0 && pCount === 0); }
+
+        $("activeCampaignsEmpty").classList.toggle("hidden", active.length > 0);
+        const grid = $("activeCampaignsGrid");
+        grid.textContent = "";
+        grid.classList.toggle("hidden", active.length === 0);
+
+        active.forEach((job) => {
+          const card = document.createElement("div");
+          card.className = "camp-card";
+
+          const head = document.createElement("div");
+          head.className = "camp-card-head";
+          const titleWrap = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "camp-card-title";
+          title.textContent = `${job.username} — #${job.id}`;
+          titleWrap.appendChild(title);
+          const sub = document.createElement("div");
+          sub.className = "small muted";
+          sub.textContent = job.template_name || "(template pending)";
+          titleWrap.appendChild(sub);
+          head.appendChild(titleWrap);
+          head.appendChild(makeBadge(job.phase === "awaiting_approval" ? `approval: ${job.approval_status || "PENDING"}` : (job.phase || "running"), "badge-amber"));
+          card.appendChild(head);
+
+          const meta = document.createElement("div");
+          meta.className = "camp-card-meta";
+          const m1 = document.createElement("div");
+          m1.textContent = `Started: ${formatIstDateTime(job.started_at)} • Updated: ${formatIstDateTime(job.updated_at)}`;
+          const m2 = document.createElement("div");
+          const engLabel = job.executor === "worker" ? (job.worker_id ? `Local Worker (${job.worker_id})` : "Local Worker (queued)") : "Cloud Background";
+          m2.textContent = `Engine: ${engLabel} • Source: ${job.source === "saved_contacts" ? "My Contacts" : "CSV Upload"}${job.seq_ranges ? ` • Seq ${job.seq_ranges}` : ""}`;
+          meta.appendChild(m1);
+          meta.appendChild(m2);
+          card.appendChild(meta);
+
+          const proc = (job.sent_count || 0) + (job.failed_count || 0);
+          const tot = job.total_count || 0;
+          const pct = tot ? Math.min(100, Math.round((proc / tot) * 100)) : 0;
+          const pbar = document.createElement("div");
+          pbar.className = "progress-bar";
+          const pfill = document.createElement("div");
+          pfill.className = "progress-fill";
+          pfill.style.width = `${pct}%`;
+          pbar.appendChild(pfill);
+          card.appendChild(pbar);
+
+          const plab = document.createElement("div");
+          plab.className = "progress-labels";
+          const plLeft = document.createElement("span");
+          plLeft.textContent = `${proc} / ${tot} processed (${pct}%)`;
+          const plRight = document.createElement("span");
+          plRight.className = "muted";
+          plRight.textContent = `${job.sent_count || 0} accepted • ${job.failed_count || 0} failed`;
+          plab.appendChild(plLeft);
+          plab.appendChild(plRight);
+          card.appendChild(plab);
+
+          if (job.logs && job.logs.length) {
+            const last = job.logs[job.logs.length - 1];
+            const logLine = document.createElement("div");
+            logLine.className = "camp-last-log";
+            logLine.textContent = `[${formatIstDateTime(last.time)}] ${last.message}`;
+            card.appendChild(logLine);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "camp-card-actions";
+          const logsBtn = document.createElement("button");
+          logsBtn.type = "button";
+          logsBtn.className = "btn btn-secondary btn-sm";
+          logsBtn.textContent = "View Logs";
+          logsBtn.addEventListener("click", () => openLogsModal(job.username, job.id));
+          const stopBtn = document.createElement("button");
+          stopBtn.type = "button";
+          stopBtn.className = "btn btn-danger btn-sm";
+          stopBtn.textContent = "Stop Campaign";
+          stopBtn.addEventListener("click", () => stopCampaign(job.username, job.id, stopBtn));
+          actions.appendChild(logsBtn);
+          actions.appendChild(stopBtn);
+          card.appendChild(actions);
+
+          grid.appendChild(card);
+        });
+
+        // Populate user filter dropdown
+        const userSel = $("campUserFilter");
+        const prevUser = userSel.value;
+        const users = Array.from(new Set(state.recentCampaigns.map((c) => c.username).filter(Boolean))).sort();
+        userSel.textContent = "";
+        const optAll = document.createElement("option");
+        optAll.value = ""; optAll.textContent = "All users";
+        userSel.appendChild(optAll);
+        users.forEach((u) => {
+          const o = document.createElement("option");
+          o.value = u; o.textContent = u;
+          userSel.appendChild(o);
+        });
+        if (users.includes(prevUser)) userSel.value = prevUser;
+
+        // Recent campaigns table
+        const q = $("campSearch").value.trim().toLowerCase();
+        const uf = $("campUserFilter").value;
+        const sf = $("campStatusFilter").value;
+        const rows = state.recentCampaigns.filter((c) => {
+          if (uf && c.username !== uf) return false;
+          if (sf && String(c.status || "").toLowerCase() !== sf) return false;
+          if (q) {
+            const hay = `${c.campaign_id} ${c.username} ${c.template_name} ${c.seq_ranges} ${c.status}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const tbody = $("recentCampaignsTbody");
+        tbody.textContent = "";
+        if (!rows.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 10;
+          td.className = "empty-cell";
+          td.textContent = "No campaigns match your filters.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        rows.forEach((c) => {
+          const tr = document.createElement("tr");
+          const tdId = document.createElement("td"); tdId.appendChild(makeCode(c.campaign_id));
+          const tdU = document.createElement("td"); const us = document.createElement("strong"); us.textContent = c.username; tdU.appendChild(us);
+          const tdT = document.createElement("td"); tdT.textContent = c.template_name || "—"; tdT.style.maxWidth = "200px"; tdT.style.overflow = "hidden"; tdT.style.textOverflow = "ellipsis"; tdT.style.whiteSpace = "nowrap"; tdT.title = c.template_name || "";
+          const tdSeq = document.createElement("td"); if (c.seq_ranges) tdSeq.appendChild(makeCode(c.seq_ranges)); else tdSeq.textContent = "—";
+          const tdSt = document.createElement("td");
+          tdSt.appendChild(makeBadge(c.status || "unknown", statusBadgeClass(c.status)));
+          const engB = makeBadge(c.executor === "worker" ? "Worker" : "Cloud", c.executor === "worker" ? "badge-blue" : "badge-neutral");
+          engB.style.marginLeft = "4px";
+          tdSt.appendChild(engB);
+          const tdPr = document.createElement("td"); tdPr.textContent = `${c.sent_count || 0} / ${c.failed_count || 0} / ${c.total_count || 0}`;
+          const tdRef = document.createElement("td"); tdRef.textContent = String(c.refund_count || 0);
+          const tdS = document.createElement("td"); tdS.textContent = formatIstDateTime(c.started_at) || "—"; tdS.style.whiteSpace = "nowrap";
+          const tdF = document.createElement("td"); tdF.textContent = c.finished_at ? formatIstDateTime(c.finished_at) : "—"; tdF.style.whiteSpace = "nowrap";
+          const tdA = document.createElement("td");
+          const lBtn = document.createElement("button");
+          lBtn.type = "button"; lBtn.className = "btn btn-secondary btn-xs"; lBtn.textContent = "Logs";
+          lBtn.addEventListener("click", () => openLogsModal(c.username, c.campaign_id));
+          tdA.appendChild(lBtn);
+
+          [tdId, tdU, tdT, tdSeq, tdSt, tdPr, tdRef, tdS, tdF, tdA].forEach((td) => tr.appendChild(td));
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function stopCampaign(username, campaignId, btnEl) {
+        if (!confirm(`Stop campaign #${campaignId} for "${username}"?\nUnsent messages will be refunded automatically.`)) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Stopping…"; }
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_stop_campaign",
+            session_token: state.sessionToken,
+            username,
+            campaign_id: campaignId,
+          });
+          showToast(res.message || "Campaign stopped.", "ok");
+          loadOverview(true);
+        } catch (err) {
+          showToast(err.message, "err");
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Stop Campaign"; }
+        }
+      }
+
+      function switchLogModalTab(name) {
+        document.querySelectorAll("#logsModal .nav-tab[data-logtab]").forEach((b) => b.classList.toggle("active", b.dataset.logtab === name));
+        $("logPanelActivity").classList.toggle("hidden", name !== "activity");
+        $("logPanelRecipients").classList.toggle("hidden", name !== "recipients");
+        $("logRecipientSearch").classList.toggle("hidden", name !== "recipients");
+      }
+      document.querySelectorAll("#logsModal .nav-tab[data-logtab]").forEach((b) => {
+        b.addEventListener("click", () => switchLogModalTab(b.dataset.logtab));
+      });
+
+      function renderModalRecipients() {
+        const q = $("logRecipientSearch").value.trim().toLowerCase();
+        const rows = state.modalLogRows.filter((r) => {
+          if (!q) return true;
+          return `${r.phone} ${r.event} ${r.delivery_status} ${r.message_id} ${r.error_message}`.toLowerCase().includes(q);
+        });
+        const tbody = $("logRecipientsTbody");
+        tbody.textContent = "";
+        if (!rows.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6; td.className = "empty-cell"; td.textContent = "No recipient execution logs found.";
+          tr.appendChild(td); tbody.appendChild(tr);
+          return;
+        }
+        rows.forEach((r) => {
+          const tr = document.createElement("tr");
+          const tdT = document.createElement("td"); tdT.textContent = formatIstDateTime(r.updated_at); tdT.style.whiteSpace = "nowrap";
+          const tdE = document.createElement("td"); tdE.textContent = r.event || "—";
+          const tdP = document.createElement("td"); tdP.appendChild(makeCode(r.phone || "—"));
+          const tdS = document.createElement("td"); tdS.appendChild(makeBadge(r.delivery_status || "unknown", statusBadgeClass(r.delivery_status)));
+          const tdM = document.createElement("td"); tdM.appendChild(makeCode((r.message_id || "").slice(0, 22) || "—"));
+          const tdEr = document.createElement("td"); tdEr.textContent = r.error_message || "—";
+          [tdT, tdE, tdP, tdS, tdM, tdEr].forEach((td) => tr.appendChild(td));
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function openLogsModal(username, campaignId) {
+        state.modalLogMeta = { username, campaign_id: campaignId };
+        state.modalLogRows = [];
+        $("logsModalTitle").textContent = `Campaign Logs — #${campaignId}`;
+        $("logsModalSub").textContent = `User: ${username} • Loading…`;
+        $("logsError").classList.add("hidden");
+        $("logRecipientSearch").value = "";
+        $("logConsoleBox").textContent = "Loading activity logs…";
+        switchLogModalTab("activity");
+        $("logsModal").classList.remove("hidden");
+
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_get_user_logs",
+            session_token: state.sessionToken,
+            username,
+            campaign_id: campaignId,
+            limit: 300,
+          });
+          const d = res.data || {};
+          const logs = Array.isArray(d.activity_logs) ? d.activity_logs : [];
+          state.modalLogRows = Array.isArray(d.rows) ? d.rows : [];
+          $("logsModalSub").textContent = `User: ${username} • ${state.modalLogRows.length} recipient log row(s)` + (d.total_rows > state.modalLogRows.length ? ` (of ${d.total_rows})` : "");
+
+          const box = $("logConsoleBox");
+          box.textContent = "";
+          if (!logs.length) {
+            box.textContent = "No activity timeline entries stored for this campaign.";
+          } else {
+            logs.forEach((l) => {
+              const div = document.createElement("div");
+              div.className = `log-line ${l.level === "error" ? "error" : l.level === "warning" ? "warning" : ""}`;
+              const t = document.createElement("span");
+              t.className = "log-time";
+              t.textContent = formatIstDateTime(l.time);
+              div.appendChild(t);
+              div.appendChild(document.createTextNode(String(l.message || "")));
+              box.appendChild(div);
+            });
+          }
+          renderModalRecipients();
+        } catch (err) {
+          $("logsError").textContent = err.message;
+          $("logsError").classList.remove("hidden");
+          $("logsModalSub").textContent = `User: ${username}`;
+        }
+      }
+
+      function closeLogsModal() { $("logsModal").classList.add("hidden"); }
+      $("closeLogsModalBtn").addEventListener("click", closeLogsModal);
+      $("logsModal").addEventListener("click", (e) => { if (e.target === $("logsModal")) closeLogsModal(); });
+      $("logRecipientSearch").addEventListener("input", renderModalRecipients);
+      $("exportLogsCsvBtn").addEventListener("click", () => {
+        if (!state.modalLogRows.length) { showToast("No recipient rows to export.", "err"); return; }
+        const esc = (v) => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+        const hdr = ["timestamp_ist", "campaign_id", "event", "template_name", "phone", "delivery_status", "message_id", "error_message"];
+        const csv = [hdr.join(","), ...state.modalLogRows.map((r) => [formatIstDateTime(r.updated_at), r.campaign_id, r.event, r.template_name, r.phone, r.delivery_status, r.message_id, r.error_message].map(esc).join(","))].join("\n") + "\n";
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = `logs_${state.modalLogMeta.username}_${state.modalLogMeta.campaign_id}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      $("refreshSessionsBtn").addEventListener("click", () => loadOverview(false));
+      $("refreshCampaignsBtn").addEventListener("click", () => loadOverview(false));
+      ["sessionSearch", "sessionRoleFilter"].forEach((id) => {
+        $(id).addEventListener("input", renderSessions);
+        $(id).addEventListener("change", renderSessions);
+      });
+      ["campSearch", "campUserFilter", "campStatusFilter"].forEach((id) => {
+        $(id).addEventListener("input", renderCampaigns);
+        $(id).addEventListener("change", renderCampaigns);
+      });
+      $("autoRefreshToggle").addEventListener("change", () => {
+        if (state.autoRefreshTimer) { clearInterval(state.autoRefreshTimer); state.autoRefreshTimer = null; }
+        if ($("autoRefreshToggle").checked) {
+          state.autoRefreshTimer = setInterval(() => {
+            if (document.visibilityState === "visible" && (state.activeTab === "sessions" || state.activeTab === "campaigns")) {
+              loadOverview(true);
+            }
+          }, 30000);
+        }
+      });
+
+      function formatMoneyObj(m) {
+        if (!m || m.amount === null || m.amount === undefined || m.amount === "") return "Not provided by Meta";
+        return `${m.currency ? m.currency + " " : ""}${m.amount}`;
+      }
+
+      function resetBillingUI(clearCache = false) {
+        $("billingError").classList.add("hidden");
+        $("billingEmpty").classList.add("hidden");
+        $("billingGrid").classList.add("hidden");
+        $("billingGrid").textContent = "";
+        if (clearCache) {
+          state.billingCache = null;
+          state.billingCachedAt = 0;
+        }
+      }
+
+      async function fetchBillingInfo(force = false) {
+        if (state.loadingBilling) return;
+        const now = Date.now();
+        // Serve client-side cached billing info for 60s to avoid redundant requests
+        if (!force && state.billingCache && (now - state.billingCachedAt) < 60000) {
+          showToast("Showing cached billing info (refreshed within last 60s).", "info");
+          return;
+        }
+        resetBillingUI();
+        state.loadingBilling = true;
+        const btn = $("fetchBillingBtn");
+        btn.disabled = true;
+        btn.textContent = "Fetching…";
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_get_billing",
+            session_token: state.sessionToken,
+            force: Boolean(force),
+          });
+          const data = res.data || {};
+          state.billingCache = data;
+          state.billingCachedAt = Date.now();
+          const lines = Array.isArray(data.credit_lines) ? data.credit_lines : [];
+          if (data.checked_at) {
+            $("billingMeta").textContent = `Last checked: ${formatIstDateTime(data.checked_at)}` +
+              (data.business_id ? ` • Business ID: ${data.business_id}` : "");
+          }
+          if (!lines.length) {
+            $("billingEmpty").textContent = res.message ||
+              "No extended credit lines returned for this Business ID. Standard card/prepaid WhatsApp accounts do not expose a cash balance via Cloud API.";
+            $("billingEmpty").classList.remove("hidden");
+            return;
+          }
+          const grid = $("billingGrid");
+          grid.textContent = "";
+          lines.forEach((line) => {
+            const box = document.createElement("div");
+            box.className = "credit-box";
+
+            const head = document.createElement("div");
+            head.className = "credit-box-head";
+            const entity = document.createElement("div");
+            entity.className = "credit-entity";
+            entity.textContent = line.legal_entity_name || "Credit Line";
+            head.appendChild(entity);
+            if (line.status) {
+              const badge = document.createElement("span");
+              const up = line.status.toUpperCase();
+              badge.className = `badge ${up === "ACTIVE" ? "badge-green" : "badge-amber"}`;
+              badge.textContent = line.status;
+              head.appendChild(badge);
+            }
+            box.appendChild(head);
+
+            [
+              ["Available / Balance", formatMoneyObj(line.balance), true],
+              ["Max Credit Limit", formatMoneyObj(line.max_balance), false],
+              ["Credit Type", line.credit_type || "—", false],
+              ["Credit Line ID", line.id || "—", false],
+            ].forEach(([label, val, isHighlight]) => {
+              const row = document.createElement("div");
+              row.className = "credit-kv";
+              const k = document.createElement("span");
+              k.textContent = label;
+              const v = document.createElement("strong");
+              if (isHighlight) v.className = "credit-balance-val";
+              v.textContent = val;
+              row.appendChild(k);
+              row.appendChild(v);
+              box.appendChild(row);
+            });
+
+            grid.appendChild(box);
+          });
+          grid.classList.remove("hidden");
+          showToast(res.message || "Billing info loaded.", "ok");
+        } catch (err) {
+          $("billingError").textContent = err.message;
+          $("billingError").classList.remove("hidden");
+          showToast(err.message, "err");
+        } finally {
+          state.loadingBilling = false;
+          btn.disabled = false;
+          btn.textContent = "Fetch Billing Info";
+        }
+      }
+
+      async function logout() {
+        const tok = state.sessionToken;
+        state.sessionToken = "";
+        state.adminUsername = "";
+        state.originalUsers = [];
+        state.users = [];
+        state.revealedRows.clear();
+        localStorage.removeItem(ADMIN_SESSION_KEY);
+        if (state.autoRefreshTimer) { clearInterval(state.autoRefreshTimer); state.autoRefreshTimer = null; }
+        $("autoRefreshToggle").checked = false;
+        state.activeSessions = [];
+        state.activeCampaigns = [];
+        state.recentCampaigns = [];
+        closeLogsModal();
+        resetBillingUI(true);
+        closeNewUserModal();
+        $("appView").classList.add("hidden");
+        $("saveBar").classList.add("hidden");
+        $("loginView").classList.remove("hidden");
+        $("loginPassword").value = "";
+        $("loginError").classList.add("hidden");
+        if (tok) {
+          try {
+            await callApi(state.webappUrl || WEBAPP_URL, { action: "logout", session_token: tok });
+          } catch (_) {}
+        }
+        showToast("Signed out.");
+      }
+
+      // Login password visibility
+      $("toggleLoginPw").addEventListener("click", () => {
+        const inp = $("loginPassword");
+        const isPw = inp.type === "password";
+        inp.type = isPw ? "text" : "password";
+        $("toggleLoginPw").textContent = isPw ? "Hide" : "Show";
+      });
+
+      // Login submit
+      $("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = $("loginError");
+        errBox.classList.add("hidden");
+
+        let url;
+        try {
+          url = validateWebAppUrl(WEBAPP_URL);
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        const username = $("loginUsername").value.trim();
+        const password = $("loginPassword").value; // Preserve password whitespace
+        if (!username || !password) {
+          errBox.textContent = "Admin username and password are required.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        const btn = $("loginBtn");
+        btn.disabled = true;
+        btn.textContent = "Verifying…";
+        try {
+          const res = await callApi(url, {
+            action: "admin_login",
+            username,
+            password,
+          });
+          if (!res.data || !Array.isArray(res.data.users)) {
+            throw new Error("Unable to load user list. Please contact your administrator.");
+          }
+          localStorage.setItem(LAST_USER_KEY, username);
+          state.webappUrl = url;
+          state.sessionToken = res.data.session_token || "";
+          if (state.sessionToken) {
+            localStorage.setItem(ADMIN_SESSION_KEY, state.sessionToken);
+          }
+          $("loginPassword").value = "";
+
+          // Inform browser Credential Management API so password managers reliably offer Save
+          if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+            try {
+              const cred = new PasswordCredential({ id: username, password, name: username });
+              navigator.credentials.store(cred).catch(() => {});
+            } catch (_) {
+              // Ignore if unsupported by browser
+            }
+          }
+
+          showApp(res.data.admin_username || username, res.data.users);
+          showToast(`Signed in as admin '${state.adminUsername}'.`, "ok");
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Sign In as Admin";
+        }
+      });
+
+      // Reload latest user records (with in-flight guard to avoid duplicate calls)
+      async function reloadUsers() {
+        if (state.loadingUsers) return;
+        state.loadingUsers = true;
+        $("tableError").classList.add("hidden");
+        $("reloadBtn").disabled = true;
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_me",
+            session_token: state.sessionToken,
+          });
+          if (!res.data || !Array.isArray(res.data.users)) {
+            throw new Error("Unable to reload user list. Please try again.");
+          }
+          state.originalUsers = cloneUsers(res.data.users);
+          state.users = cloneUsers(res.data.users);
+          state.revealedRows.clear();
+          renderTable();
+          showToast("Reloaded latest user records.", "ok");
+        } catch (err) {
+          $("tableError").textContent = `Could not reload users: ${err.message}`;
+          $("tableError").classList.remove("hidden");
+          showToast(err.message, "err");
+        } finally {
+          state.loadingUsers = false;
+          $("reloadBtn").disabled = false;
+        }
+      }
+
+      // Save modified user records
+      async function saveChanges() {
+        const dirty = getDirtyRows();
+        if (!dirty.length || state.saving) return;
+
+        // Client-side sanity validation
+        const errBox = $("tableError");
+        errBox.classList.add("hidden");
+        const seen = new Set();
+        for (const u of state.users) {
+          const uname = u.username.trim();
+          if (!uname) {
+            errBox.textContent = "Username cannot be empty.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          if (seen.has(uname)) {
+            errBox.textContent = `Duplicate username is not allowed: ${uname}`;
+            errBox.classList.remove("hidden");
+            return;
+          }
+          seen.add(uname);
+        }
+
+        // Remember if admin edited their own password/username
+        const selfUpdate = dirty.find((u) => u.original_username === state.adminUsername);
+
+        state.saving = true;
+        $("saveBtn").textContent = "Saving…";
+        updateMetricsAndSaveBar();
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_update_users",
+            session_token: state.sessionToken,
+            users: dirty.map((u) => ({
+              original_username: u.original_username,
+              username: u.username.trim(),
+              password: u.password,
+              account_type: u.account_type,
+              account_status: u.account_status,
+              message_balance: Math.max(0, Math.floor(Number(u.message_balance) || 0)),
+              engine_threshold: Math.max(1, Math.min(100000, Math.floor(Number(u.engine_threshold) || 200))),
+              engine_below: u.engine_below,
+              engine_above: u.engine_above,
+              show_engine_selector: Number(u.show_engine_selector) === 1 ? 1 : 0,
+              rule_engine_enabled: Number(u.rule_engine_enabled) === 1 ? 1 : 0,
+            })),
+          });
+          if (selfUpdate) {
+            state.adminUsername = res.data.admin_username || selfUpdate.username.trim();
+            $("adminChip").textContent = `Admin: ${state.adminUsername}`;
+          }
+          state.originalUsers = cloneUsers(res.data.users || []);
+          state.users = cloneUsers(res.data.users || []);
+          renderTable();
+          showToast(res.message || "Changes saved.", "ok");
+        } catch (err) {
+          errBox.textContent = `Save failed: ${err.message}`;
+          errBox.classList.remove("hidden");
+          showToast(err.message, "err");
+        } finally {
+          state.saving = false;
+          $("saveBtn").textContent = "Save Changes";
+          updateMetricsAndSaveBar();
+        }
+      }
+
+      // ---- Create New User Modal (Mirror User) ----
+      function syncMirrorFields() {
+        const selectedName = $("newMirrorUser").value;
+        const mirror = state.originalUsers.find((u) => u.original_username === selectedName);
+        if (!mirror) return;
+        $("newMessageBalance").value = String(mirror.message_balance);
+        $("newAccountType").value = mirror.account_type;
+      }
+
+      function openNewUserModal() {
+        $("newUserError").classList.add("hidden");
+        $("newUsername").value = "";
+        $("newPassword").value = "";
+        $("newPassword").type = "password";
+        $("toggleNewPw").textContent = "Show";
+        $("newAccountStatus").value = "enable";
+
+        const sel = $("newMirrorUser");
+        sel.textContent = "";
+        state.originalUsers.forEach((u) => {
+          const opt = document.createElement("option");
+          opt.value = u.original_username;
+          opt.textContent = `${u.original_username} (${u.account_type} • bal: ${u.message_balance})`;
+          sel.appendChild(opt);
+        });
+        syncMirrorFields();
+        $("newUserModal").classList.remove("hidden");
+        $("newUsername").focus();
+      }
+
+      function closeNewUserModal() {
+        $("newPassword").value = "";
+        $("newUserModal").classList.add("hidden");
+      }
+
+      $("openNewUserBtn").addEventListener("click", openNewUserModal);
+      $("closeNewUserBtn").addEventListener("click", closeNewUserModal);
+      $("cancelNewUserBtn").addEventListener("click", closeNewUserModal);
+      $("newUserModal").addEventListener("click", (e) => {
+        if (e.target === $("newUserModal")) closeNewUserModal();
+      });
+      $("newMirrorUser").addEventListener("change", syncMirrorFields);
+      $("toggleNewPw").addEventListener("click", () => {
+        const inp = $("newPassword");
+        const isPw = inp.type === "password";
+        inp.type = isPw ? "text" : "password";
+        $("toggleNewPw").textContent = isPw ? "Hide" : "Show";
+      });
+
+      $("newUserForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = $("newUserError");
+        errBox.classList.add("hidden");
+
+        const mirrorUsername = $("newMirrorUser").value.trim();
+        const username = $("newUsername").value.trim();
+        const password = $("newPassword").value; // Preserve password whitespace
+        const messageBalance = Math.max(0, Math.floor(Number($("newMessageBalance").value) || 0));
+        const accountType = $("newAccountType").value;
+        const accountStatus = $("newAccountStatus").value;
+
+        if (!mirrorUsername || !username || !password) {
+          errBox.textContent = "Mirror user, new username, and password are required.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (state.users.some((u) => u.username.trim() === username)) {
+          errBox.textContent = `Username "${username}" already exists.`;
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        const btn = $("createUserSubmitBtn");
+        btn.disabled = true;
+        btn.textContent = "Creating…";
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_create_user",
+            session_token: state.sessionToken,
+            mirror_username: mirrorUsername,
+            username,
+            password,
+            message_balance: messageBalance,
+            account_type: accountType,
+            account_status: accountStatus,
+          });
+          if (!res.data || !Array.isArray(res.data.users)) {
+            throw new Error("Unable to verify updated user list. Please reload.");
+          }
+          state.originalUsers = cloneUsers(res.data.users);
+          state.users = cloneUsers(res.data.users);
+          renderTable();
+          closeNewUserModal();
+          showToast(res.message || `Created user "${username}".`, "ok");
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+          showToast(err.message, "err");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Create User";
+        }
+      });
+
+      $("fetchBillingBtn").addEventListener("click", () => fetchBillingInfo(false));
+      $("reloadBtn").addEventListener("click", reloadUsers);
+      $("topSaveBtn").addEventListener("click", saveChanges);
+      $("saveBtn").addEventListener("click", saveChanges);
+      $("discardBtn").addEventListener("click", () => {
+        state.users = cloneUsers(state.originalUsers);
+        renderTable();
+        showToast("Discarded unsaved changes.");
+      });
+      $("logoutBtn").addEventListener("click", () => {
+        if (getDirtyRows().length && !confirm("You have unsaved changes. Sign out anyway?")) return;
+        logout();
+      });
+
+      ["searchInput", "statusFilter", "typeFilter"].forEach((id) => {
+        $(id).addEventListener("input", renderTable);
+        $(id).addEventListener("change", renderTable);
+      });
+
+      // Admin Live auto-refresh (30s, visible tab only, pauses after 10m idle)
+      let adminLiveOn = localStorage.getItem("wacs_admin_live") !== "0";
+      let adminLastActivity = Date.now();
+      let adminLiveTimer = null;
+      const ADMIN_IDLE_MS = 10 * 60 * 1000;
+      function updateAdminLiveBtn() {
+        const b = $("adminLiveToggle");
+        if (!b) return;
+        b.textContent = adminLiveOn ? "Live: On" : "Live: Off";
+      }
+      function startAdminLive() {
+        if (adminLiveTimer) clearInterval(adminLiveTimer);
+        updateAdminLiveBtn();
+        adminLiveTimer = setInterval(() => {
+          if (!adminLiveOn || !state.sessionToken) return;
+          if (document.visibilityState !== "visible") return;
+          if (Date.now() - adminLastActivity > ADMIN_IDLE_MS) return;
+          loadOverview(true);
+        }, 30000);
+      }
+      $("adminLiveToggle").addEventListener("click", () => {
+        adminLiveOn = !adminLiveOn;
+        localStorage.setItem("wacs_admin_live", adminLiveOn ? "1" : "0");
+        adminLastActivity = Date.now();
+        updateAdminLiveBtn();
+        if (adminLiveOn && state.sessionToken) loadOverview(true);
+      });
+      ["pointerdown", "keydown", "touchstart"].forEach((ev) => {
+        document.addEventListener(ev, () => { adminLastActivity = Date.now(); }, { passive: true });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && adminLiveOn && state.sessionToken) {
+          adminLastActivity = Date.now();
+          loadOverview(true);
+        }
+      });
+
+      // Init: restore admin session seamlessly on refresh (opaque token only — no password stored)
+      (async function init() {
+        const lastUser = localStorage.getItem(LAST_USER_KEY) || "";
+        if (lastUser) $("loginUsername").value = lastUser;
+        const savedToken = localStorage.getItem(ADMIN_SESSION_KEY) || "";
+        if (!savedToken) return;
+        state.webappUrl = validateWebAppUrl(WEBAPP_URL);
+        state.sessionToken = savedToken;
+        try {
+          const res = await callApi(state.webappUrl, {
+            action: "admin_me",
+            session_token: savedToken,
+          });
+          if (res.data && Array.isArray(res.data.users)) {
+            showApp(res.data.admin_username || lastUser, res.data.users);
+            startAdminLive();
+          }
+        } catch (err) {
+          document.documentElement.classList.remove("auth-checking");
+          if (/expired|invalid|disabled|admin account required|authentication required/i.test(String(err.message || ""))) {
+            localStorage.removeItem(ADMIN_SESSION_KEY);
+            state.sessionToken = "";
+          } else {
+            showToast("Could not reach server to restore session. Please retry.", "err");
+          }
+        } finally {
+          document.documentElement.classList.remove("auth-checking");
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
