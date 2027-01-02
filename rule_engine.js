@@ -1,5 +1,5 @@
 /* =========================================================================
- * Looco's Campaign Studio — Rule Engine Frontend (rule_engine.js)
+ * Looco's Campaign Studio —Rule Engine Frontend (rule_engine.js)
  * Zero external deps • Strictly XSS-safe DOM builders • Read-only SQL relay
  * ========================================================================= */
 (function () {
